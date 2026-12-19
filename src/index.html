@@ -1242,6 +1242,12 @@ details .details-body > :last-child { margin-bottom: 0; }
     <a class="toc-sub" href="#scenario-sidebar">Sidebar scoreboard</a>
     <a class="toc-sub" href="#scenario-join-counter">Persistent join counter</a>
     <a class="toc-sub" href="#scenario-ipc">IPC ping &amp; pong</a>
+    <a class="toc-sub" href="#scenario-http">Make HTTPS requests with wasi:http</a>
+    <a class="toc-sub" href="#scenario-skin">Fetch, cache and apply Mojang skins</a>
+    <a class="toc-sub" href="#scenario-welcome">Give a welcome kit on every join</a>
+    <a class="toc-sub" href="#scenario-chat">Filter and rewrite chat</a>
+    <a class="toc-sub" href="#scenario-clock">Inspect world time and weather</a>
+    <a class="toc-sub" href="#scenario-panel">Inspect and change player state</a>
 
     <p class="toc-group">Help &amp; reference</p>
     <a href="#troubleshooting">6. Troubleshooting</a>
@@ -1273,7 +1279,7 @@ details .details-body > :last-child { margin-bottom: 0; }
       </div>
       <div class="pill-row">
         <span class="pill">C and C++ side by side</span>
-        <span class="pill">Every example compiled with wasi-sdk 34</span>
+        <span class="pill">30 C/C++ plugin sources · wasi-sdk 34</span>
         <span class="pill">Prompts to hand tricky parts to your coding agent</span>
         <span class="pill">Written for first-time plugin authors</span>
       </div>
@@ -1924,8 +1930,8 @@ Show the complete task handler, on_load, on_unload, and any callback fields need
     <!-- ============================ SCENARIOS ============================ -->
     <section class="doc-section">
       <p class="eyebrow">Part 5 · Real scenarios</p>
-      <h2 id="scenarios">Real scenarios: five “how do I build…” recipes</h2>
-      <p class="lead">These are the kinds of plugins people actually ask for, written as complete C and C++ examples. Each one combines ideas from earlier parts, and each one was compiled and validated the same way as the small examples. Read the code, read the notes, then use the “Try it” steps to see it work.</p>
+      <h2 id="scenarios">Real scenarios: eleven “how do I build…” recipes</h2>
+      <p class="lead">These are the kinds of plugins people actually ask for, written as complete C and C++ examples. Each one combines ideas from earlier parts, with verification scope recorded in the reference section. Read the code, read the notes, then use the “Try it” steps to see it work.</p>
 
       <h3 id="scenario-protect">Scenario 1 · Protect a region around the origin</h3>
       <p><strong>What it does:</strong> cancels block breaking inside a 17 × 17 block box (x and z from −8 to 8, at any height) and tells the player why. This is the simplest form of area protection — and the clearest example of a <em>blocking</em> event handler that changes the game's decision.</p>
@@ -2230,6 +2236,157 @@ Facts and rules:
 Show the complete changes for both plugins and the exact build commands for wasi-sdk 34 (wasm32-wasip3-clang++ with -Oz -std=c++23 -fbracket-depth=1024 -fno-exceptions and libpumpkin-api-cpp.a for C++; wasm32-wasip3-clang with libpumpkin-api.a for C; both -mexec-model=reactor).</div>
         <p class="agent-why">IPC has a nested result type, metadata-name addressing, self-send rejection and (in C) async calls inside command handlers. This prompt puts all of that in front of the agent and points to the compiled reference.</p>
       </div>
+      <h3 id="scenario-http">Scenario 6 · Make HTTPS requests with wasi:http</h3>
+      <p><strong>What it does:</strong> GETs Mojang’s name-to-UUID JSON, extracts a field, then POSTs JSON with an extra header to httpbin.org. Both requests run during loading, so on_load completes only after both finish.</p>
+      <div class="code-pair">
+        <div class="code-head">
+          <div class="code-tabs" role="tablist" aria-label="Language">
+            <button class="code-tab is-active" role="tab" data-lang="c" aria-selected="true">C</button>
+            <button class="code-tab" role="tab" data-lang="cpp" aria-selected="false">C++</button>
+          </div>
+          <span class="code-file" data-file-c="examples/scenarios/c/http_fetch.c" data-file-cpp="examples/scenarios/cpp/http_fetch.cpp">examples/scenarios/c/http_fetch.c</span>
+          <button class="copy-btn" data-copy type="button"><span>Copy</span></button>
+        </div>
+        <div class="code-pane" data-lang="c" data-label="C">
+          <pre><code data-src="examples/scenarios/c/http_fetch.c"></code></pre>
+        </div>
+        <div class="code-pane" data-lang="cpp" data-label="C++" hidden>
+          <pre><code data-src="examples/scenarios/cpp/http_fetch.cpp"></code></pre>
+        </div>
+      </div>
+
+      <h4>How it works</h4><p>Use http::Get/Post in C++; check Response::ok for transport completion and status separately for HTTP success. In C, return http_request_start(...) from on_load and forward on_load_callback to http_callback. Finish the export exactly once in the completion callback. See the helper notes below.</p>
+      <div class="callout tip"><p><strong>Try it:</strong> Load one build and watch the console for GET status, parsed JSON and the POST echo. External services may fail or rate-limit requests. Load one language variant at a time to avoid command collisions.</p></div>
+      <h4 id="wasi-http">WASI HTTP setup and helper contract</h4>
+      <p>These recipes import <code>wasi:http/types@0.3.0</code> and <code>wasi:http/client@0.3.0</code>, using the vendored bindings generated by wit-bindgen 0.64.1. They use HTTPS with an authority such as <code>api.mojang.com</code> and a separate path beginning with <code>/</code>. Declare <code>http.outbound</code> in plugin metadata; socket permissions such as <code>network.outbound</code> are separate.</p>
+      <pre data-title="pumpkin.toml"><code>[plugins.overrides.http-fetch-cpp]
+allowed_permissions = ["http.outbound"]
+
+[plugins.overrides.skin-http-cpp]
+allowed_permissions = ["http.outbound", "fs.read.data", "fs.write.data"]</code></pre>
+      <p>For C builds use metadata names <code>http-fetch-c</code> and <code>skin-http-c</code>. These are host grants, separate from command permission nodes such as <code>skin-http-cpp:use</code>. Answer the host permission prompt or pre-approve the matching metadata name.</p>
+      <p><strong>Build from the repository root:</strong> the HTTP sources need both the Pumpkin API library and the generated HTTP source plus component-type object. <code>make -C examples</code> and <code>scripts/verify.sh</code> detect the helper includes and add these automatically. The basic hello build command alone is insufficient.</p>
+      <pre data-title="Terminal"><code>"$WASI_SDK_PATH/bin/wasm32-wasip3-clang" -Oz \
+  -I"$PUMPKIN_API_DIR/include" -Ivendor/wasihttp/c \
+  vendor/wasihttp/c/wasihttp.c vendor/wasihttp/c/wasihttp_component_type.o \
+  examples/scenarios/c/http_fetch.c "$PUMPKIN_API_DIR/lib/libpumpkin-api.a" \
+  -o http-fetch-c.wasm -mexec-model=reactor
+
+"$WASI_SDK_PATH/bin/wasm32-wasip3-clang++" -Oz \
+  -std=c++23 -fbracket-depth=1024 -fno-exceptions \
+  -I"$PUMPKIN_API_DIR/include" -Ivendor/wasihttp/cpp \
+  vendor/wasihttp/cpp/wasihttp.cpp vendor/wasihttp/cpp/wasihttp_component_type.o \
+  examples/scenarios/cpp/http_fetch.cpp "$PUMPKIN_API_DIR/lib/libpumpkin-api-cpp.a" \
+  -o http-fetch-cpp.wasm -mexec-model=reactor</code></pre>
+      <p><strong>Async ordering:</strong> start Send before awaiting request body writes or the trailers future. Otherwise the transport has not started reading and the write can stall. The helpers send, finish the body and trailers, await the response, consume its body and trailers, and resolve completion. C must return WAIT to the host and resume through the matching callback; never spin a blocking wait loop inside an export.</p>
+      <p><strong>Limits:</strong> C supports one in-flight request per plugin and passes a response body valid only during its completion callback; copy it if needed. Status -1 means failure without a usable response. C++ returns owned response data; ok does not mean status 200. Both helpers buffer the complete body, hard-code HTTPS, and provide only tiny JSON field extractors, not general JSON parsers. Review body limits, timeout policy and parsing for production use.</p>
+      <p>The helper implementations are <code>examples/common/http_c.h</code> and <code>examples/common/http_cpp.hpp</code>. Bindings and licensing are in <code>vendor/wasihttp/</code>; to regenerate them from <code>examples/wit/wasihttp/</code>, use <code>WIT_BINDGEN=/path/to/wit-bindgen scripts/gen-http-bindings.sh</code> with version 0.64.1. Normal builds use the checked-in bindings.</p>
+      <h3 id="scenario-skin">Scenario 7 · Fetch, cache and apply Mojang skins</h3>
+      <p><strong>What it does:</strong> On PlayerLogin, reads a cached skin or fetches a UUID and signed texture from Mojang, applies SetSkin and SetSkinParts, and saves the result under the plugin data folder. The login handler blocks admission until it finishes.</p>
+      <div class="code-pair">
+        <div class="code-head">
+          <div class="code-tabs" role="tablist" aria-label="Language">
+            <button class="code-tab is-active" role="tab" data-lang="c" aria-selected="true">C</button>
+            <button class="code-tab" role="tab" data-lang="cpp" aria-selected="false">C++</button>
+          </div>
+          <span class="code-file" data-file-c="examples/scenarios/c/skin_http.c" data-file-cpp="examples/scenarios/cpp/skin_http.cpp">examples/scenarios/c/skin_http.c</span>
+          <button class="copy-btn" data-copy type="button"><span>Copy</span></button>
+        </div>
+        <div class="code-pane" data-lang="c" data-label="C">
+          <pre><code data-src="examples/scenarios/c/skin_http.c"></code></pre>
+        </div>
+        <div class="code-pane" data-lang="cpp" data-label="C++" hidden>
+          <pre><code data-src="examples/scenarios/cpp/skin_http.cpp"></code></pre>
+        </div>
+      </div>
+
+      <h4>How it works</h4><p>Requires http.outbound, fs.read.data and fs.write.data. Cache files are plugins/data/skin-http-c or skin-http-cpp followed by /&lt;name&gt;.skin. The C helper has one global request slot: serialize requests before adapting this example for concurrent logins or commands. A blocking login handler can delay entry while an external API responds.</p>
+      <div class="callout tip"><p><strong>Try it:</strong> Join with a Mojang profile, run /skin, then /skin reload to bypass the cache. Use /skin parts 127 to show all skin parts. Compare a later login with the cached result. Load one language variant at a time to avoid command collisions.</p></div>
+      <h3 id="scenario-welcome">Scenario 8 · Give a welcome kit on every join</h3>
+      <p><strong>What it does:</strong> Shows a title and subtitle, sound and particles; gives a diamond sword and eight golden apples; teleports to world spawn; and sends an action-bar message.</p>
+      <div class="code-pair">
+        <div class="code-head">
+          <div class="code-tabs" role="tablist" aria-label="Language">
+            <button class="code-tab is-active" role="tab" data-lang="c" aria-selected="true">C</button>
+            <button class="code-tab" role="tab" data-lang="cpp" aria-selected="false">C++</button>
+          </div>
+          <span class="code-file" data-file-c="examples/scenarios/c/welcome_kit.c" data-file-cpp="examples/scenarios/cpp/welcome_kit.cpp">examples/scenarios/c/welcome_kit.c</span>
+          <button class="copy-btn" data-copy type="button"><span>Copy</span></button>
+        </div>
+        <div class="code-pane" data-lang="c" data-label="C">
+          <pre><code data-src="examples/scenarios/c/welcome_kit.c"></code></pre>
+        </div>
+        <div class="code-pane" data-lang="cpp" data-label="C++" hidden>
+          <pre><code data-src="examples/scenarios/cpp/welcome_kit.cpp"></code></pre>
+        </div>
+      </div>
+
+      <h4>How it works</h4><p>The non-blocking PlayerJoin handler mixes synchronous presentation calls with async GiveItem and Teleport. C resumes a stage machine through on_event_callback; C++ awaits each operation. Add persistent first-join tracking if the kit should only be given once.</p>
+      <div class="callout tip"><p><strong>Try it:</strong> Join a test server and check the title, inventory and spawn location. Rejoin: the kit is given again. Load one language variant at a time to avoid command collisions.</p></div>
+      <h3 id="scenario-chat">Scenario 9 · Filter and rewrite chat</h3>
+      <p><strong>What it does:</strong> Cancels messages containing badword, buy gold or scam link, ignoring ASCII letter case, and prefixes accepted messages with [chat].</p>
+      <div class="code-pair">
+        <div class="code-head">
+          <div class="code-tabs" role="tablist" aria-label="Language">
+            <button class="code-tab is-active" role="tab" data-lang="c" aria-selected="true">C</button>
+            <button class="code-tab" role="tab" data-lang="cpp" aria-selected="false">C++</button>
+          </div>
+          <span class="code-file" data-file-c="examples/scenarios/c/chat_filter.c" data-file-cpp="examples/scenarios/cpp/chat_filter.cpp">examples/scenarios/c/chat_filter.c</span>
+          <button class="copy-btn" data-copy type="button"><span>Copy</span></button>
+        </div>
+        <div class="code-pane" data-lang="c" data-label="C">
+          <pre><code data-src="examples/scenarios/c/chat_filter.c"></code></pre>
+        </div>
+        <div class="code-pane" data-lang="cpp" data-label="C++" hidden>
+          <pre><code data-src="examples/scenarios/cpp/chat_filter.cpp"></code></pre>
+        </div>
+      </div>
+
+      <h4>How it works</h4><p>Register PlayerChat as blocking so event edits affect the message the server uses. This is a substring demonstration, not a complete moderation system; review false positives and Unicode handling before extending it.</p>
+      <div class="callout tip"><p><strong>Try it:</strong> Send an ordinary message, then a message containing BUY GOLD. The first receives the prefix; the second is cancelled and the sender receives an explanation. Load one language variant at a time to avoid command collisions.</p></div>
+      <h3 id="scenario-clock">Scenario 10 · Inspect world time and weather</h3>
+      <p><strong>What it does:</strong> Registers /clock to inspect world name, dimension, time and weather. Subcommands day, noon and night set 1000, 6000 and 13000 ticks; clear, rain and storm change weather.</p>
+      <div class="code-pair">
+        <div class="code-head">
+          <div class="code-tabs" role="tablist" aria-label="Language">
+            <button class="code-tab is-active" role="tab" data-lang="c" aria-selected="true">C</button>
+            <button class="code-tab" role="tab" data-lang="cpp" aria-selected="false">C++</button>
+          </div>
+          <span class="code-file" data-file-c="examples/scenarios/c/world_clock.c" data-file-cpp="examples/scenarios/cpp/world_clock.cpp">examples/scenarios/c/world_clock.c</span>
+          <button class="copy-btn" data-copy type="button"><span>Copy</span></button>
+        </div>
+        <div class="code-pane" data-lang="c" data-label="C">
+          <pre><code data-src="examples/scenarios/c/world_clock.c"></code></pre>
+        </div>
+        <div class="code-pane" data-lang="cpp" data-label="C++" hidden>
+          <pre><code data-src="examples/scenarios/cpp/world_clock.cpp"></code></pre>
+        </div>
+      </div>
+
+      <h4>How it works</h4><p>Time getters and SetTimeOfDay are synchronous. SetRaining and SetThundering may suspend: C sequences two stages through handle_command_callback; C++ awaits both. The example permission defaults to Allow, including world-changing commands; choose a restrictive default for a public server.</p>
+      <div class="callout tip"><p><strong>Try it:</strong> As a player, run /clock, /clock noon and /clock storm, then /clock clear. Observe the world and command replies. Load one language variant at a time to avoid command collisions.</p></div>
+      <h3 id="scenario-panel">Scenario 11 · Inspect and change player state</h3>
+      <p><strong>What it does:</strong> Registers /panel to print identity, game mode, permission level, health, food, XP, ping, locale, position, rotation, world, movement flags and skin parts. /panel fly toggles flying and /panel heal restores maximum health.</p>
+      <div class="code-pair">
+        <div class="code-head">
+          <div class="code-tabs" role="tablist" aria-label="Language">
+            <button class="code-tab is-active" role="tab" data-lang="c" aria-selected="true">C</button>
+            <button class="code-tab" role="tab" data-lang="cpp" aria-selected="false">C++</button>
+          </div>
+          <span class="code-file" data-file-c="examples/scenarios/c/player_panel.c" data-file-cpp="examples/scenarios/cpp/player_panel.cpp">examples/scenarios/c/player_panel.c</span>
+          <button class="copy-btn" data-copy type="button"><span>Copy</span></button>
+        </div>
+        <div class="code-pane" data-lang="c" data-label="C">
+          <pre><code data-src="examples/scenarios/c/player_panel.c"></code></pre>
+        </div>
+        <div class="code-pane" data-lang="cpp" data-label="C++" hidden>
+          <pre><code data-src="examples/scenarios/cpp/player_panel.cpp"></code></pre>
+        </div>
+      </div>
+
+      <h4>How it works</h4><p>Use AsPlayer before accessing player state. The getters and the health/flying setters shown here are synchronous. The command permission defaults to Allow, including heal and fly; restrict it before using this recipe on a public server.</p>
+      <div class="callout tip"><p><strong>Try it:</strong> Run /panel as a player, take damage and run /panel heal. Try /panel fly and check the feedback. Console callers receive a player-only message. Load one language variant at a time to avoid command collisions.</p></div>
+
     </section>
     <!-- ============================ TROUBLESHOOTING ============================ -->
     <section class="doc-section">
@@ -2542,6 +2699,7 @@ export PUMPKIN_API_DIR="$HOME/opt/pumpkin-api"</code></pre>
           </tbody>
         </table>
       </div>
+      <p>For HTTP recipes, use the <a href="#wasi-http">WASI HTTP link commands and permission setup</a>; the basic commands above do not include the extra bindings.</p>
       <p>Outputs from <code>make</code> or <code>scripts/verify.sh</code> land in <code>examples/build/</code>, mirroring the source tree: <code>build/c/&lt;name&gt;.wasm</code>, <code>build/cpp/&lt;name&gt;.wasm</code>, <code>build/scenarios/c/&lt;name&gt;.wasm</code>, <code>build/scenarios/cpp/&lt;name&gt;.wasm</code>. To deploy an example, copy its <code>.wasm</code> into your server's <code>plugins/</code> folder.</p>
 
       <div class="callout warn">
@@ -2846,24 +3004,26 @@ return {
     │   └── 04-scheduler/main.cpp
     └── scenarios/
         ├── c/                     ← protect_region.c, custom_enchantment.c,
-        │                            sidebar.c, join_counter.c, ipc_ping.c
-        └── cpp/                   ← same five scenarios in C++</code></pre>
+        │                            sidebar.c, join_counter.c, ipc_ping.c, http_fetch.c, skin_http.c,
+        │                            welcome_kit.c, chat_filter.c, world_clock.c, player_panel.c
+        └── cpp/                   ← same eleven scenarios in C++</code></pre>
 
       <h3 id="ref-verified">How this was verified — and what wasn't</h3>
-      <p>Every code listing on this page is generated from the files in <code>examples/</code> by <code>scripts/build.mjs</code>; nothing is hand-copied. All 18 source files were compiled with the exact commands in the <a href="#ref-build">build cheat sheet</a>, and each resulting <code>.wasm</code> was checked with <code>wasm-tools validate</code>.</p>
+      <p>Every code listing on this page is generated from the files in <code>examples/</code> by <code>scripts/build.mjs</code>; nothing is hand-copied. The original 18 source files were compiled with the exact commands in the <a href="#ref-build">build cheat sheet</a>, and each resulting <code>.wasm</code> was checked with <code>wasm-tools validate</code>.</p>
       <div class="table-wrap">
         <table>
           <thead><tr><th>What was checked</th><th>How</th><th>Result</th></tr></thead>
           <tbody>
             <tr><td>C examples &amp; scenarios (9 files)</td><td><code>wasm32-wasip3-clang -Oz … libpumpkin-api.a … -mexec-model=reactor</code></td><td class="muted">all compiled, 0 errors</td></tr>
             <tr><td>C++ examples &amp; scenarios (9 files)</td><td><code>wasm32-wasip3-clang++ -Oz -std=c++23 -fbracket-depth=1024 -fno-exceptions … libpumpkin-api-cpp.a … -mexec-model=reactor</code></td><td class="muted">all compiled, 0 errors</td></tr>
-            <tr><td>WebAssembly validity</td><td><code>wasm-tools validate</code> on all 18 outputs</td><td class="muted">18/18 valid</td></tr>
+            <tr><td>WebAssembly validity</td><td><code>wasm-tools validate</code> on the original 18 outputs</td><td class="muted">18/18 valid</td></tr>
             <tr><td>Component interface sanity</td><td><code>wasm-tools component wit</code> on a hello build</td><td class="muted">imports <code>pumpkin:plugin/*@0.2.0</code></td></tr>
             <tr><td>Toolchain</td><td>clang 23.1.0-wasi-sdk (target <code>wasm32-unknown-wasip3</code>), wasm-tools 1.264.0, wasi-sdk 34</td><td class="muted">as documented</td></tr>
             <tr><td>Page code matches sources</td><td><code>node scripts/build.mjs</code> embeds files and fails if any example is missing or unreferenced</td><td class="muted">passes</td></tr>
           </tbody>
         </table>
       </div>
+      <p>The guide now embeds 30 plugin sources (15 C and 15 C++), including twelve newly documented scenario sources. The original compile/validation results above cover only the earlier 18. The documentation update checks source coverage and build command generation; it does not claim a fresh 30-plugin compilation or live-server test.</p>
       <h4>What was <em>not</em> verified</h4>
       <ul>
         <li><strong>No live server run.</strong> The build environment had no runnable Pumpkin server, so the compiled plugins were validated as WebAssembly but not executed in-game. Runtime behaviour described on this page (chat messages, scoreboard rendering, enchantment registration being accepted, IPC replies, permission console prompts) is derived from the API, the examples and the host source, not from an observed play session. Try each plugin on a server as you go — the "Try it" boxes say what you should see.</li>

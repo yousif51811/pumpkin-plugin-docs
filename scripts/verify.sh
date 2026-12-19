@@ -67,16 +67,28 @@ done
 for src in "$EX"/scenarios/c/*.c; do
   [ -e "$src" ] || continue
   name="$(basename "$src" .c)"
+  http_c=()
+  if grep -q 'http_c.h' "$src"; then
+    http_c=(-I"$ROOT/vendor/wasihttp/c" "$ROOT/vendor/wasihttp/c/wasihttp.c" \
+            "$ROOT/vendor/wasihttp/c/wasihttp_component_type.o")
+  fi
   compile "$src" "$BUILD/scenarios/c/$name.wasm" \
-    "$CC" -Oz -I"$PUMPKIN_API_DIR/include" "$PUMPKIN_API_DIR/lib/libpumpkin-api.a"
+    "$CC" -Oz -I"$PUMPKIN_API_DIR/include" "${http_c[@]}" \
+    "$PUMPKIN_API_DIR/lib/libpumpkin-api.a"
 done
 
 for src in "$EX"/scenarios/cpp/*.cpp; do
   [ -e "$src" ] || continue
   name="$(basename "$src" .cpp)"
+  http_cpp=()
+  if grep -q 'http_cpp.hpp' "$src"; then
+    http_cpp=(-I"$ROOT/vendor/wasihttp/cpp" "$ROOT/vendor/wasihttp/cpp/wasihttp.cpp" \
+              "$ROOT/vendor/wasihttp/cpp/wasihttp_component_type.o")
+  fi
   compile "$src" "$BUILD/scenarios/cpp/$name.wasm" \
     "$CXX" -Oz -std=c++23 -fbracket-depth=1024 -fno-exceptions \
-    -I"$PUMPKIN_API_DIR/include" "$PUMPKIN_API_DIR/lib/libpumpkin-api-cpp.a"
+    -I"$PUMPKIN_API_DIR/include" "${http_cpp[@]}" \
+    "$PUMPKIN_API_DIR/lib/libpumpkin-api-cpp.a"
 done
 
 echo

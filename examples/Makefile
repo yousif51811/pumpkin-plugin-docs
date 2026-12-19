@@ -36,6 +36,17 @@ SC_CXX_TARGETS := $(patsubst scenarios/cpp/%.cpp,$(BUILD)/scenarios/cpp/%.wasm,$
 
 TARGETS := $(C_TARGETS) $(CXX_TARGETS) $(SC_C_TARGETS) $(SC_CXX_TARGETS)
 
+# Examples that include the wasi:http helpers also compile and link the
+# vendored bindings in ../vendor/wasihttp/. (The helpers live in common/.)
+VENDOR := vendor/wasihttp
+HTTP_C_SRCS   := $(shell grep -l 'http_c.h' $(SC_C_SRCS) 2>/dev/null || true)
+HTTP_CXX_SRCS := $(shell grep -l 'http_cpp.hpp' $(SC_CXX_SRCS) 2>/dev/null || true)
+
+HTTP_C_FLAGS   := -I$(VENDOR)/c
+HTTP_C_EXTRA   := $(VENDOR)/c/wasihttp.c $(VENDOR)/c/wasihttp_component_type.o
+HTTP_CXX_FLAGS := -I$(VENDOR)/cpp
+HTTP_CXX_EXTRA := $(VENDOR)/cpp/wasihttp.cpp $(VENDOR)/cpp/wasihttp_component_type.o
+
 .PHONY: all clean
 
 all: $(TARGETS)
@@ -50,11 +61,11 @@ $(BUILD)/cpp/%.wasm: cpp/%/main.cpp | $(BUILD)
 
 $(BUILD)/scenarios/c/%.wasm: scenarios/c/%.c | $(BUILD)
 	@mkdir -p $(dir $@)
-	$(CC) $(CFLAGS) $(C_LIB) $< -o $@ $(LDFLAGS)
+	$(CC) $(CFLAGS) $(if $(filter scenarios/c/$*.c,$(HTTP_C_SRCS)),$(HTTP_C_FLAGS) $(HTTP_C_EXTRA)) $< $(C_LIB) -o $@ $(LDFLAGS)
 
 $(BUILD)/scenarios/cpp/%.wasm: scenarios/cpp/%.cpp | $(BUILD)
 	@mkdir -p $(dir $@)
-	$(CXX) $(CXXFLAGS) $(CXX_LIB) $< -o $@ $(LDFLAGS)
+	$(CXX) $(CXXFLAGS) $(if $(filter scenarios/cpp/$*.cpp,$(HTTP_CXX_SRCS)),$(HTTP_CXX_FLAGS) $(HTTP_CXX_EXTRA)) $< $(CXX_LIB) -o $@ $(LDFLAGS)
 
 $(BUILD):
 	mkdir -p $(BUILD)

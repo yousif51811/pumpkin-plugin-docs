@@ -1255,6 +1255,8 @@ pre code .token.directive, pre code .token.macro, pre code .token.important { co
     <p class="toc-group">Getting started</p>
     <a href="#start-here">1. Start here</a>
     <a href="#quick-start">2. Quick start</a>
+    <a class="toc-sub" href="#first-command-project">Starter command project</a>
+    <a class="toc-sub" href="#dev-loop">Edit, build &amp; reload</a>
 
     <p class="toc-group">Core ideas</p>
     <a href="#concepts">3. How plugins work</a>
@@ -1368,6 +1370,14 @@ pre code .token.directive, pre code .token.macro, pre code .token.important { co
         <li><strong>“Tell your agent this” boxes</strong> are copy-paste prompts for a coding agent (such as an AI assistant working in your editor or terminal). They appear on the genuinely fiddly parts — C's manual async pattern, a C++ event-handle quirk, toolchain version traps — and contain the context an agent would otherwise have to guess. You do not need an agent to follow this guide, but if you have one, copy the prompt and adjust anything in <code>[square brackets]</code>.</li>
         <li><strong>Every code listing comes from a real file.</strong> Code boxes are generated directly from the files in this repo's <code>examples/</code> folder, and <code>scripts/verify.sh</code> compiles all of them with wasi-sdk 34. The page cannot drift away from the code that was tested. See <a href="#ref-verified">How this was verified</a> for exactly what was and was not tested.</li>
       </ul>
+
+      <h3 id="choose-language">Choose C or C++</h3>
+      <p>Both languages use the same Pumpkin API and produce the same kind of <code>.wasm</code> component. Choose the one you already know; you can switch later because the API concepts and examples line up.</p>
+      <div class="table-wrap"><table><thead><tr><th>Choose</th><th>Good fit when</th><th>What the API feels like</th></tr></thead><tbody>
+        <tr><td><strong>C</strong></td><td>You want a small language surface, need to integrate C code, or prefer explicit control.</td><td>You explicitly allocate/free strings, drop owned handles, and resume async calls in callbacks. The compiler command and output are smaller.</td></tr>
+        <tr><td><strong>C++23</strong></td><td>You already use modern C++, want standard containers/strings, or prefer scoped resource cleanup.</td><td>RAII handles clean up automatically, <code>std::expected</code> represents errors, and <code>co_await</code> makes async code read top to bottom. The SDK and static library are larger.</td></tr>
+      </tbody></table></div>
+      <p>There is no runtime speed recommendation here: the examples establish that both variants compile and expose the expected API imports, not a performance comparison. If you are learning programming from scratch, start with the language you are learning elsewhere; C++ is not required just because the API offers coroutines.</p>
 
       <div class="callout tip">
         <span class="callout-title">Command line assumptions</span>
@@ -1565,6 +1575,46 @@ ask_permission_confirmation = true</code></pre>
         </li>
       </ol>
 
+      <h3 id="first-command-project">Keep a starter project you can grow</h3>
+      <p>The hello plugin proves the toolchain works. For a first feature, copy the command example: it registers <code>/hello &lt;name&gt;</code>, checks a plugin permission, reads an argument and replies to the sender. This is a small but complete plugin shape you can adapt without starting from an API call in isolation.</p>
+      <pre data-title="Folder layout"><code>my-first-plugin/
+├── main.c                 # or main.cpp
+├── Makefile
+└── build/                 # generated .wasm output</code></pre>
+      <p>Copy the matching source file from <code>examples/c/02-command/main.c</code> or <code>examples/cpp/02-command/main.cpp</code>. Replace the metadata name in <code>get_metadata()</code>, the permission node everywhere it appears, the command name, and the reply text. Keep the permission node prefixed by the exact metadata name plus a colon.</p>
+      <p>Use the repo's existing <a href="#example-command">command source</a> as the copyable starter. It is compiled from the same embedded source shown in the guide; the exact compiler commands are in <a href="#ref-build">Build &amp; verify</a>. A tiny project Makefile can keep that command repeatable:</p>
+      <pre data-title="Makefile"><code>WASI_SDK_PATH ?= $(HOME)/opt/wasi-sdk-34.0-x86_64-linux
+PUMPKIN_API_DIR ?= $(HOME)/opt/pumpkin-api
+CC = $(WASI_SDK_PATH)/bin/wasm32-wasip3-clang
+CXX = $(WASI_SDK_PATH)/bin/wasm32-wasip3-clang++
+
+hello-c.wasm: main.c
+	$(CC) -Oz -I$(PUMPKIN_API_DIR)/include $(PUMPKIN_API_DIR)/lib/libpumpkin-api.a $&lt; -o $@ -mexec-model=reactor
+
+hello-cpp.wasm: main.cpp
+	$(CXX) -Oz -std=c++23 -fbracket-depth=1024 -fno-exceptions -I$(PUMPKIN_API_DIR)/include $(PUMPKIN_API_DIR)/lib/libpumpkin-api-cpp.a $&lt; -o $@ -mexec-model=reactor
+
+clean:
+	rm -f hello-c.wasm hello-cpp.wasm</code></pre>
+      <p>Use just the target matching your source extension. Makefiles require literal tab characters before recipe lines. Keep API headers and libraries from the same package, and copy the resulting <code>.wasm</code> into the server's top-level <code>plugins/</code> directory.</p>
+
+      <h3 id="dev-loop">Use the same development loop every time</h3>
+      <ol>
+        <li><strong>Edit:</strong> change your source and bump the metadata version when you want to identify a build in logs.</li>
+        <li><strong>Build:</strong> run <code>make</code> or the exact compile command. Fix compiler errors before trying to load the output.</li>
+        <li><strong>Validate:</strong> run <code>wasm-tools validate build/your-plugin.wasm</code> if available. This checks the component format, not its game behavior.</li>
+        <li><strong>Install/reload:</strong> copy the new file to the server's <code>plugins/</code> folder. With hot reload enabled, watch the console for reload messages; otherwise use <code>/plugin unload &lt;metadata-name&gt;</code> then <code>/plugin load plugins/your-plugin.wasm</code>, or restart the server.</li>
+        <li><strong>Exercise it:</strong> run the command or game action and check both chat and the server console. Confirm permission prompts and test error/edge cases before sharing the plugin.</li>
+      </ol>
+      <p>Keep one language variant loaded while testing because both examples register the same <code>/hello</code> command (and duplicate metadata names are rejected). If a change appears stale, confirm which metadata name and file path the server loaded, then check the console for the full load error.</p>
+
+      <h3 id="version-check">Check the three version pieces before debugging</h3>
+      <p>A plugin build depends on three things agreeing: the <strong>Pumpkin server</strong>, the matching <strong>plugin API headers/libraries</strong>, and <strong>wasi-sdk 34 targeting wasip3</strong>. Keep the API include and lib directories from one archive. This guide pins the API package to <code>pumpkin:plugin@0.2.1</code> (API version 14); the server is pre-release, so verify its supported API when upgrading instead of assuming the newest rolling API build is compatible.</p>
+      <pre data-title="Terminal"><code>"$WASI_SDK_PATH/bin/wasm32-wasip3-clang" --version
+grep -n 'PUMPKIN_PLUGIN_VERSION\|PUMPKIN_API_VERSION' "$PUMPKIN_API_DIR/include/pumpkin_api.h" 2&gt;/dev/null || true
+wasm-tools component wit build/your-plugin.wasm | head -30</code></pre>
+      <p>The version macros vary by package, so the grep is only a quick hint; the authoritative check is to inspect the package release/commit and the component's imported <code>pumpkin:plugin/*@version</code> interfaces. Compare those with the server version's documented supported API. If loading fails with an unknown interface or version, rebuild against a matching API package rather than copying random headers into place.</p>
+
       <div class="agent-box">
         <div class="agent-head">
           <span class="agent-badge">
@@ -1656,6 +1706,15 @@ Report the compiler version, the two output file sizes, and any errors verbatim.
 
       <h3 id="concepts-async">Async calls: co_await in C++, wait sets in C</h3>
       <p>Most API calls finish instantly: reading a player's name, logging a line, adding a scoreboard line. A few calls need the server to do something that can wait — registering a command, registering an enchantment, broadcasting a message, sending an IPC message. These are <strong>async</strong> calls: the server may finish them a moment later rather than immediately. (Under the hood, every plugin export and these imports are lifted asynchronously by the component runtime.)</p>
+
+      <div class="callout note"><span class="callout-title">Async in plain language</span>
+        An async call is a request that might not have an answer yet. Starting it does not mean the work is finished. Your plugin yields control instead of freezing the server; when the server has an answer, your code continues. You usually need async when the host must schedule or coordinate work (for example registering a command or sending a message), while local getters and simple setters are often synchronous. The exact function signature is authoritative: C++ commonly returns <code>wit::Task&lt;T&gt;</code>; C uses a subtask status and result pointer.
+      </div>
+      <h4>What must stay alive while code is paused?</h4>
+      <p>Anything the later continuation will read. In C, a result pointer passed to an async import must point to storage that outlives the current function; the examples use static result structs. If the callback will need a sender, server, string, or other owned handle, save it too and release it after resuming. Do not keep a pointer to a temporary stack variable. In C++, coroutine locals remain part of the coroutine frame across <code>co_await</code>; still do not retain borrowed views/references beyond the lifetime promised by their API contract, and move owned values when transferring them.</p>
+      <h4>Think of the flow as three states</h4>
+      <ol><li><strong>Start:</strong> invoke the operation.</li><li><strong>Continue now or yield:</strong> it may already have completed, or the host will resume your plugin later.</li><li><strong>Finish exactly once:</strong> inspect success/error/cancellation, clean up saved resources, and return the result expected by that export.</li></ol>
+      <p>Cancellation is not success. A callback must still clean up and complete the original export with a defined error or safe fallback. A failed <code>std::expected</code> in C++ likewise needs an explicit policy: log/return the error, or deliberately continue with a documented fallback.</p>
 
       <h4>C++: write it like normal code with <code>co_await</code></h4>
       <p>C++ hides the waiting behind <strong>coroutines</strong>. A function that returns <code>wit::Task&lt;T&gt;</code> can pause at <code>co_await call()</code>; the compiler turns the function into a small state machine, and the server resumes it when the answer is ready. You write straight-line code:</p>

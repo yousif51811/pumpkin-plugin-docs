@@ -11,6 +11,7 @@
 // It also fails if an example source file is not shown anywhere on the page,
 // so adding an example without documenting it is caught immediately.
 
+import { highlightBlocks } from "./highlight.mjs";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { dirname, resolve, relative, sep } from "node:path";
@@ -73,7 +74,9 @@ if (undocumented.length > 0) {
   process.exit(1);
 }
 
-writeFileSync(outPath, html);
-const kb = (Buffer.byteLength(html, "utf8") / 1024).toFixed(1);
+const highlighted = highlightBlocks(html);
+writeFileSync(outPath, highlighted.html);
+const kb = (Buffer.byteLength(highlighted.html, "utf8") / 1024).toFixed(1);
 console.log(`Built index.html (${kb} KB)`);
+console.log(`  ${highlighted.count} syntax-highlighted code blocks`);
 console.log(`  ${embeds} source embeds covering ${exampleFiles.length} example files`);

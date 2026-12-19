@@ -13,7 +13,7 @@ A beginner-friendly, offline guide to writing Minecraft server plugins for [Pump
 - **8 compiler-checked tutorial fragments**, with clear setup and expected results.
 - Quick start, toolchain/build commands, permissions, troubleshooting and verification limits.
 
-The page has task-based entry points, a module directory, symbol search in both languages, expandable function/type cards, deep links, global C/C++ tabs, copy buttons, light/dark themes and a mobile drawer. Existing guide links remain valid.
+The page has task-based entry points, a module directory, symbol search in both languages, expandable function/type cards, deep links, global C/C++ tabs, build-time syntax highlighting, copy buttons, light/dark themes and a mobile drawer. Existing guide links remain valid.
 
 ## Version and provenance
 
@@ -27,6 +27,7 @@ Requires Node 18+ and Python 3.9+, with no third-party packages:
 
 ```sh
 node scripts/build.mjs
+node scripts/check-highlighting.mjs
 python3 scripts/check-reference.py
 ```
 

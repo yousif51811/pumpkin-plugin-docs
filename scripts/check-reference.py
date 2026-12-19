@@ -6,18 +6,24 @@ import argparse, hashlib, json, os, re, subprocess, sys
 ROOT=Path(__file__).resolve().parent.parent
 class Page(HTMLParser):
     def __init__(self):
-        super().__init__(convert_charrefs=True);self.ids=[];self.links=[];self.sources=[];self.symbols=[];self.tags=[];self.embedded={};self.current=None;self.chunks=[]
+        super().__init__(convert_charrefs=True);self.ids=[];self.links=[];self.sources=[];self.symbols=[];self.tags=[];self.embedded={};self.current=None;self.chunks=[];self.wit_codes={};self.current_wit=None;self.wit_chunks=[];self.latest_symbol=None
     def handle_starttag(self,tag,attrs):
         a=dict(attrs)
         if 'id' in a:self.ids.append(a['id'])
         if a.get('href','').startswith('#'):self.links.append(a['href'][1:])
         if 'data-src' in a:
             self.sources.append(a['data-src']);self.current=a['data-src'];self.chunks=[]
-        if 'data-api-symbol' in a:self.symbols.append(a['id'])
+        if 'data-api-symbol' in a:
+            self.symbols.append(a['id']);self.latest_symbol=a['id']
+        if tag=='code' and 'language-wit' in a.get('class','').split():
+            self.current_wit=self.latest_symbol;self.wit_chunks=[]
         if tag in ('details','section','table'):self.tags.append(tag)
     def handle_data(self,data):
         if self.current is not None:self.chunks.append(data)
+        if self.current_wit is not None:self.wit_chunks.append(data)
     def handle_endtag(self,tag):
+        if tag=="code" and self.current_wit is not None:
+            self.wit_codes[self.current_wit]="".join(self.wit_chunks);self.current_wit=None
         if tag=="code" and self.current is not None:
             self.embedded[self.current]="".join(self.chunks);self.current=None
         if tag in ('details','section','table'):
@@ -42,6 +48,10 @@ def main():
     assert len(page.ids)==len(set(page.ids)),'Duplicate HTML ids'
     assert set(page.links)<=set(page.ids),'Broken anchors: '+repr(set(page.links)-set(page.ids))
     assert set(page.symbols)==ids,'Page/inventory symbol mismatch'
+    assert set(page.wit_codes)==ids,'Missing language-neutral contracts'
+    for sym in symbols:
+        expected_wit='\n'.join(line.rstrip() for line in sym['wit'].split('\n'))
+        assert page.wit_codes[sym['id']]==expected_wit,'Changed WIT contract text: '+sym['id']
     expected={str(p.relative_to(ROOT)) for base in ('examples','reference/snippets') for p in (ROOT/base).rglob('*') if p.suffix in ('.c','.cpp') and 'build' not in p.parts}
     assert set(page.sources)==expected,'Missing or unexpected embedded sources'
     for path in expected:assert page.embedded[path]==(ROOT/path).read_text().rstrip(), 'Stale embedded source: '+path

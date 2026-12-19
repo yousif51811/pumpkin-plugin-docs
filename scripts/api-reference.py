@@ -184,7 +184,12 @@ def linktypes(declaration, module, index):
         target=(local or targets)
         if len(target)==1: return '<a href="#'+target[0]['id']+'">'+E(m[0])+'</a>'
         return E(m[0])
-    return re.sub(r'%?[a-z][a-z0-9-]*',sub,declaration)
+    out=[];cursor=0
+    for match in re.finditer(r'%?[a-z][a-z0-9-]*',declaration):
+        out.append(html.escape(declaration[cursor:match.start()],quote=True))
+        out.append(sub(match));cursor=match.end()
+    out.append(html.escape(declaration[cursor:],quote=True))
+    return ''.join(out)
 
 def split_types(text):
     parts=[]; start=0; depth=0
@@ -282,7 +287,7 @@ def render(data):
             for lang in ['c','cpp']:
                 signature=sym.get(lang,'')
                 if not signature: signature='// No separate generated '+('C++' if lang=='cpp' else 'C')+' declaration matched. Use the WIT contract below.'
-                out.append('<div class="code-pane" data-lang="'+lang+'"'+(' hidden' if lang=='cpp' else '')+'><pre><code>'+E(signature)+'</code></pre></div>')
+                out.append('<div class="code-pane" data-lang="'+lang+'"'+(' hidden' if lang=='cpp' else '')+'><pre><code class="language-'+lang+'">'+E(signature)+'</code></pre></div>')
             out.append('</div><details><summary>Language-neutral contract and type links</summary><pre class="api-wit"><code>'+linktypes(sym['wit'],name,index)+'</code></pre></details></div></details>')
     out.append('<h3 id="api-binding-support">Binding support and wrapper headers</h3><p>These generated helpers implement strings, lists, resource cleanup and async machinery. They are separate from gameplay calls. Search an exact name, copy the declaration, and follow the ownership walkthrough. The full wrapper headers also define callback types, plugin registration and C++ convenience functions.</p>')
     for filename in ['pumpkin_api.h','pumpkin_api.hpp']:

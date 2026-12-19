@@ -1189,6 +1189,28 @@ details .details-body > :last-child { margin-bottom: 0; }
 .api-support { margin:12px 0; }
 .api-support > summary { cursor:pointer; font-weight:650; padding:10px; }
 @media print { .api-symbol-body pre { max-height:none; } }
+
+/* Syntax colors are emitted at build time and work offline, without JS. */
+pre code .token.comment, pre code .token.prolog { color:#b4bfa5; font-style:italic; }
+pre code .token.keyword, pre code .token.atrule { color:#d7b1ff; }
+pre code .token.string, pre code .token.char, pre code .token.attr-value { color:#b8df91; }
+pre code .token.function { color:#83d6eb; }
+pre code .token.number, pre code .token.boolean, pre code .token.constant { color:#ffbd88; }
+pre code .token.class-name, pre code .token.builtin { color:#f5d583; }
+pre code .token.property, pre code .token.variable, pre code .token.parameter { color:#f3a9c4; }
+pre code .token.operator, pre code .token.punctuation { color:#d9cdbd; }
+pre code .token.directive, pre code .token.macro, pre code .token.important { color:#e8bc83; }
+@media print {
+  pre code .token.comment, pre code .token.prolog { color:#536348; }
+  pre code .token.keyword, pre code .token.atrule { color:#642c91; }
+  pre code .token.string, pre code .token.char, pre code .token.attr-value { color:#356719; }
+  pre code .token.function { color:#006879; }
+  pre code .token.number, pre code .token.boolean, pre code .token.constant { color:#9a470f; }
+  pre code .token.class-name, pre code .token.builtin { color:#735100; }
+  pre code .token.property, pre code .token.variable, pre code .token.parameter { color:#96335d; }
+  pre code .token.operator, pre code .token.punctuation { color:#333; }
+  pre code .token.directive, pre code .token.macro, pre code .token.important { color:#8d4b0a; }
+}
 </style>
 </head>
 <body id="top">

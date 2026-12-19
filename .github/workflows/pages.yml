@@ -25,6 +25,7 @@ jobs:
         run: node scripts/build.mjs
       - name: Check reference coverage and project-site paths
         run: |
+          node scripts/check-highlighting.mjs
           python3 scripts/check-reference.py
           python3 scripts/check-pages.py
           git diff --exit-code -- index.html

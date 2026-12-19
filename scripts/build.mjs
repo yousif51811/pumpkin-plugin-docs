@@ -11,6 +11,7 @@
 // It also fails if an example source file is not shown anywhere on the page,
 // so adding an example without documenting it is caught immediately.
 
+import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, existsSync, readdirSync, statSync } from "node:fs";
 import { dirname, resolve, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,7 +20,10 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const templatePath = resolve(root, "src/index.html");
 const outPath = resolve(root, "index.html");
 
-const template = readFileSync(templatePath, "utf8");
+const reference = execFileSync("python3", [resolve(root, "scripts/api-reference.py"), "--html"], { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+const sourceTemplate = readFileSync(templatePath, "utf8");
+if (!sourceTemplate.includes("<!-- API_REFERENCE -->")) throw new Error("Missing API reference insertion point");
+const template = sourceTemplate.replace("<!-- API_REFERENCE -->", () => reference);
 
 function escapeHtml(text) {
   return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -61,7 +65,7 @@ function walk(dir, out = []) {
   return out;
 }
 
-const exampleFiles = walk(resolve(root, "examples")).sort();
+const exampleFiles = [...walk(resolve(root, "examples")), ...walk(resolve(root, "reference/snippets"))].sort();
 const undocumented = exampleFiles.filter((f) => !referenced.has(f));
 if (undocumented.length > 0) {
   console.error("These example source files are not embedded in src/index.html:");

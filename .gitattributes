@@ -1,0 +1,2 @@
+# Pinned upstream inputs are byte-preserved, including their original whitespace.
+reference/snapshot/** -text -whitespace

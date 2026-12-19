@@ -1,119 +1,71 @@
 # Pumpkin Plugin Docs — C & C++
 
-A beginner-friendly, single-page guide for writing Minecraft server plugins for [Pumpkin](https://github.com/Pumpkin-MC/Pumpkin) in C or C++.
+A beginner-friendly, offline guide to writing Minecraft server plugins for [Pumpkin](https://github.com/Pumpkin-MC/Pumpkin), with a complete public API reference.
 
-**Open [`index.html`](index.html) in a browser.** It is completely self-contained (embedded CSS, JS and every code listing) and works offline from `file://`.
+**Open [`index.html`](index.html) in a browser.** CSS, JavaScript, reference content and code listings are embedded; no server or internet connection is needed to read it.
 
-## What's inside the page
+## What is documented
 
-- **Start here** and a **Quick start** (install wasi-sdk 34, get the API package, build and load a hello plugin).
-- **Core ideas**: mental model, lifecycle, handles and ownership, async calls (`co_await` in C++ vs waitable sets in C), events, commands and permissions, files/data folder, errors and logging.
-- **4 small examples** in both C and C++, each explained line by line: hello plugin, slash command, event handler, repeating scheduler task.
-- **11 real scenarios** in both C and C++: region protection, custom enchantment registration, sidebar scoreboard, persistent join counter, inter-plugin IPC ping/pong.
-- **Troubleshooting** by failure stage (compile → validate → load → behaviour).
-- **Reference**: exact build commands, every `[plugins]` key in `pumpkin.toml`, server `/plugin` commands, an API map (task → C/C++ call), host permissions, glossary, repo file map, and a detailed verification statement.
-- **"Tell your agent this"** copy-paste prompt boxes on the genuinely tricky parts: toolchain setup, C's waitable-set async pattern, the C++ `wit-bindgen 0.64.1` event-handle quirk, commands, timers, region protection, enchantment gameplay hooks, live sidebars, persistence, IPC, and debugging.
+- **3,109 public WIT declarations across 48 interfaces/worlds**, including **1,942 functions** matched to exact C and C++ declarations from the pinned API release.
+- Module workflows, practical pitfalls, parameter/return guidance, async behavior, ownership, linked types, fields, enum values, source links, wrappers and generated cleanup helpers.
+- Beginner walkthroughs for players, chat/text, inventory, worlds, event edits, UI selection, scheduling, files, HTTP, IPC and gameplay extensions.
+- **32 complete plugins**: four introductory examples and twelve scenarios in each language, including region protection, enchantment definitions, sidebars, persistence, IPC, HTTP, skins, welcome kits, chat filtering, world clocks, player panels and inventory gifts.
+- **8 compiler-checked tutorial fragments**, with clear setup and expected results.
+- Quick start, toolchain/build commands, permissions, troubleshooting and verification limits.
 
-Page features: sidebar table of contents with scroll-spy, live search (`/` shortcut), C/C++ tabs that switch every example at once, copy buttons on every code block and prompt, light/dark theme, prev/next links, mobile drawer, and print styles (which reveal both language panes).
+The page has task-based entry points, a module directory, symbol search in both languages, expandable function/type cards, deep links, global C/C++ tabs, copy buttons, light/dark themes and a mobile drawer. Existing guide links remain valid.
 
-## Repository layout
+## Version and provenance
 
-```
-pumpkin-plugin-docs/
-├── index.html              built single-file guide (committed)
-├── README.md               this file
-├── src/
-│   └── index.html          page template; code listings are placeholders
-├── scripts/
-│   ├── build.mjs           embeds examples/ into index.html
-│   └── verify.sh           compiles + validates all 30 examples
-└── examples/
-    ├── Makefile
-    ├── README.md
-    ├── c/                  C examples 01–04
-    ├── cpp/                C++ examples 01–04
-    └── scenarios/
-        ├── c/              eleven scenario plugins
-        └── cpp/
-```
+Reference snapshot: **`pumpkin:plugin@0.2.1`**, API commit `e9ee92dd9357b0cbb71d239e3a1461d2af59016a`, WIT commit `432e61d3891e5d9845d92c3df173c2c1e28c3277`, wit-bindgen **0.64.1**. See [`reference/version.json`](reference/version.json) for hashes and [`reference/README.md`](reference/README.md) for updating the reference.
 
-## How the page is built
+Host configuration notes from the original guide use Pumpkin commit `8020f16a2bb0b2386e92077b9b93958b6e936325`. They are identified separately from the API snapshot and do not establish runtime compatibility with an arbitrary server version.
 
-Code listings on the page are not hand-copied. `src/index.html` contains empty placeholders such as:
+## Build the guide
 
-```html
-<code data-src="examples/c/01-hello/main.c"></code>
-```
+Requires Node 18+ and Python 3.9+, with no third-party packages:
 
-and `scripts/build.mjs` replaces each one with the HTML-escaped contents of that file from `examples/`, writing the root `index.html`:
-
-```bash
+```sh
 node scripts/build.mjs
+python3 scripts/check-reference.py
 ```
 
-The script also **fails** if a referenced file is missing or if any `.c`/`.cpp` file under `examples/` is not shown on the page, so the page cannot silently drift from the tested sources. (`node` 18+ is enough; no npm packages are needed.)
+The build checks the pinned source hashes and inventory, generates the reference, and embeds every plugin source and tutorial fragment. Missing sources, undocumented example files or unmapped functions fail the build. Commit the regenerated root `index.html` after editing documentation or examples.
 
-After editing anything in `examples/` or `src/index.html`, run `node scripts/build.mjs` and commit the regenerated `index.html`.
+Source layout:
 
-## Verifying the examples
+- `src/index.html`: guide layout, existing tutorials, styles and browser behavior.
+- `reference/`: pinned upstream inputs, generated inventory, module guides, call notes and new walkthroughs/fragments.
+- `examples/`: complete C/C++ plugin sources, HTTP helpers, WIT and Makefile.
+- `scripts/`: page generation, reference integrity checks, plugin verification and HTTP binding regeneration.
+- `vendor/wasihttp/`: checked-in HTTP bindings and licenses.
 
-Requirements:
+## GitHub Pages
 
-- **wasi-sdk 34** at `~/opt/wasi-sdk-34.0-x86_64-linux` (override with `WASI_SDK_PATH`). Use `wasm32-wasip3-clang` / `wasm32-wasip3-clang++`; do **not** use wasi-sdk 35+ or the `wasip2` compilers.
-- **Pumpkin plugin API package** (`Pumpkin-MC/pumpkin-api-c`, rolling `CI` release) at `~/opt/pumpkin-api` (override with `PUMPKIN_API_DIR`), containing `include/` and `lib/libpumpkin-api.a` + `lib/libpumpkin-api-cpp.a`.
-- Optional: [`wasm-tools`](https://github.com/bytecodealliance/wasm-tools) for validation.
+The committed `index.html` works at a repository Pages URL such as `https://yousif51811.github.io/pumpkin-plugin-docs/`. All runtime assets are embedded, navigation uses fragment links, and `.nojekyll` disables Jekyll processing. No backend, npm install or domain-root asset path is required.
 
-Then run either:
+For the included deployment workflow, select **Settings → Pages → Source → GitHub Actions**, then run **Validate docs and publish Pages** on `main` from the Actions tab. Pushes and pull requests build and validate the site; publishing is an explicit manual workflow run. Only `index.html` and `.nojekyll` enter the public site artifact, so SDK downloads, source snapshots and build tools are not deployed.
 
-```bash
-cd examples && make          # GNU make
-# or
-WASM_TOOLS=/path/to/wasm-tools scripts/verify.sh
+Alternatively, GitHub’s **Deploy from a branch → main → /(root)** mode can serve the committed page directly. To check project-path compatibility locally, run `python3 scripts/check-pages.py` after building.
+
+## Compile and validate examples
+
+Use **wasi-sdk 34** with `wasm32-wasip3-clang`/`wasm32-wasip3-clang++` and the matching API package’s headers and libraries. Set paths explicitly on macOS or whenever using a non-default location:
+
+```sh
+export WASI_SDK_PATH=/path/to/wasi-sdk-34
+export PUMPKIN_API_DIR=/path/to/pumpkin-api
+make -C examples
+# Compile every complete plugin, optionally validating each output:
+WASM_TOOLS=/path/to/wasm-tools bash scripts/verify.sh
+# Also compile-check tutorial fragments:
+python3 scripts/check-reference.py --compile-snippets
 ```
 
-Expected output ends with `30 compiled, 0 failed`. See [`examples/README.md`](examples/README.md) for the per-example layout, metadata names and notes.
+Expected plugin summary: `32 compiled, 0 failed`. See [`examples/README.md`](examples/README.md) for metadata names, output paths and server instructions. HTTP recipes link the extra vendored bindings automatically.
 
-## Verification summary
+## Verification
 
-Recorded verification from the original 18-example build:
+During this documentation update, all **32 complete plugins compiled** with the pinned API release and **wasi-sdk 34 on macOS x86_64**, and all **32 components passed wasm-tools 1.264.0 validation**. The hello component exposes the expected `pumpkin:plugin/*@0.2.1` imports. All **8 tutorial fragments passed compiler checks**.
 
-- The original 18 sources (9 C, 9 C++) were recorded as compiling cleanly with wasi-sdk 34 / clang 23.1.0-wasi-sdk (target `wasm32-unknown-wasip3`) using the exact commands shown on the page.
-- All 18 resulting `.wasm` files pass `wasm-tools validate` (wasm-tools 1.264.0).
-- `wasm-tools component wit` on a hello build shows the expected `pumpkin:plugin/*@0.2.0` imports.
-- Current documentation check: `scripts/build.mjs` embeds all 30 files (32 embeds, since the hello pair appears twice) with no missing or unreferenced sources.
-
-Not verified:
-
-- **Runtime behaviour on a live Pumpkin server.** No runnable Pumpkin server was available in the build environment; the plugins were validated as WebAssembly components but not played in game. The page says so in "How this was verified".
-- Enchantment gameplay effects (the example registers a definition only).
-- Host-side facts (plugin folder, config keys/defaults, permission names, `/plugin` commands, permission cache, data folder, IPC rules) were read from the Pumpkin server source at commit `8020f16a2bb0b2386e92077b9b93958b6e936325` (snapshot 2026-12-18), not observed on a running server.
-- Only the Linux x86_64 build of wasi-sdk 34 was tested.
-
-## Notes on C vs C++ differences in the examples
-
-- `examples/c/03-events` sends a generic welcome message; `examples/cpp/03-events` includes the player's name.
-- `examples/cpp/04-scheduler` broadcasts to chat (`co_await server.BroadcastMessage`); `examples/c/04-scheduler` only logs to the console.
-- The C++ event handlers include a workaround for a `wit-bindgen 0.64.1` borrowed-handle quirk, documented in the guide and in the source comments. C handlers do not need it.
-
-## Added scenarios and WASI HTTP
-
-The guide now includes 30 plugin sources: four small examples and eleven scenarios in each language. The six added recipes are `http_fetch`, `skin_http`, `welcome_kit`, `chat_filter`, `world_clock` and `player_panel`, under `examples/scenarios/{c,cpp}/` (or `scenarios/{c,cpp}/` from this folder). Each builds to the matching `build/scenarios/<language>/<name>.wasm`.
-
-| Scenario | Metadata names (C / C++) | Try it |
-| --- | --- | --- |
-| `http_fetch` | `http-fetch-c` / `http-fetch-cpp` | Load and inspect GET/POST logs |
-| `skin_http` | `skin-http-c` / `skin-http-cpp` | `/skin`, `/skin reload`, `/skin parts 127` |
-| `welcome_kit` | `welcome-kit-c` / `welcome-kit-cpp` | Join; receives items and teleports on every join |
-| `chat_filter` | `chat-filter-c` / `chat-filter-cpp` | Send ordinary chat, then `BUY GOLD` |
-| `world_clock` | `world-clock-c` / `world-clock-cpp` | `/clock noon`, `/clock storm`, `/clock clear` |
-| `player_panel` | `player-panel-c` / `player-panel-cpp` | `/panel`, `/panel heal`, `/panel fly` |
-
-Load one variant of a command recipe at a time. The clock and panel permissions default to Allow, including state-changing commands; restrict them for a public server.
-
-HTTP recipes use `wasi:http` 0.3.0 with checked-in wit-bindgen 0.64.1 bindings. Declare and grant `http.outbound`; the skin example also needs `fs.read.data` and `fs.write.data`. These are separate from command permission nodes and socket permissions. The guide’s “WASI HTTP setup and helper contract” section includes per-plugin `pumpkin.toml` grants and full C/C++ link commands.
-
-The build automatically links `vendor/wasihttp/{c,cpp}/wasihttp.{c,cpp}` and its `wasihttp_component_type.o` for HTTP recipes. Helpers live in `examples/common/`; WIT inputs live in `examples/wit/wasihttp/`. Normal builds need no binding generator. Regeneration uses `scripts/gen-http-bindings.sh`; see `vendor/wasihttp/NOTICE.md` for provenance and licenses.
-
-Start Send before writing request body/trailers. C resumes through the matching export callback and supports only one active HTTP request per plugin; its body pointer lasts only through the completion callback. C++ uses `co_await` and returns owned data; check transport success and HTTP status separately. Both helpers use HTTPS, buffer entire responses and contain simple JSON field extractors rather than complete parsers.
-
-The historical compile/validation results above apply to the original 18 sources. The twelve added scenario sources are documented and embedded, but were not recompiled or run on a live server during this documentation update. A complete verification run should end with `30 compiled, 0 failed`.
+The documentation checks cover inventory completeness, source hashes, module-guide coverage, function mappings, symbol anchors, internal links and embedded sources. Compilation and component validation do **not** establish in-game behavior. No live Pumpkin server session was run; recipes state expected results for you to test on a compatible server. Upstream behavior absent from the contract is marked as unspecified rather than invented.

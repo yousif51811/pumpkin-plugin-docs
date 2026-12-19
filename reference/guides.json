@@ -1,0 +1,507 @@
+{
+  "context": {
+    "title": "Initialize a plugin and obtain services",
+    "intro": "Context is the starting handle passed to load/unload. Use it to get the server, register commands and event handlers, and locate your private data folder.",
+    "steps": [
+      "Keep get_metadata pure; register host-facing behavior in on_load instead.",
+      "Register a namespaced permission before registering a command that uses it.",
+      "Use GetServer for server-wide operations and GetDataFolder for persistent files."
+    ],
+    "pitfalls": "Command registration can suspend. A command permission node is different from a requested host capability such as fs.write.data. Event registration takes a handler ID in the raw bindings; the C++ wrapper accepts a function pointer.",
+    "related": "example-command"
+  },
+  "plugin": {
+    "title": "Lifecycle and host callbacks",
+    "intro": "This world describes the functions Pumpkin calls on your plugin, rather than functions you call on Pumpkin. The public wrappers wire these exports to your handlers.",
+    "steps": [
+      "Return metadata without calling host imports.",
+      "Initialize registrations in on_load; complete the async load result on every path.",
+      "Cancel scheduled work and release plugin-owned state on unload."
+    ],
+    "pitfalls": "Do not call an export as though it were a server service. C needs both the entry handler and its matching continuation callback when an operation waits. Borrowed event handles cannot outlive the handler.",
+    "related": "concepts-lifecycle"
+  },
+  "metadata": {
+    "title": "Name a plugin and declare its capabilities",
+    "intro": "Metadata identifies the plugin, its dependencies and requested host permissions. It is a snapshot the host may request before normal initialization.",
+    "steps": [
+      "Choose a stable metadata name; it also identifies data folders and IPC recipients.",
+      "Declare only the host capabilities your implementation uses.",
+      "Keep dependencies and authors in storage that remains valid while the metadata snapshot is built."
+    ],
+    "pitfalls": "The metadata callback must not call host imports. Renaming a plugin also requires updating command permission prefixes, config override names and IPC addresses.",
+    "related": "example-hello"
+  },
+  "server": {
+    "title": "Find players, worlds and server managers",
+    "intro": "Server is the entry point for global state: connected players, worlds, broadcasts, operators, bans, whitelists, recipes, datapacks and tick information.",
+    "steps": [
+      "Obtain a Server from Context or use the one supplied to your handler.",
+      "Look up a player or world and handle absence before calling methods on it.",
+      "Use the relevant manager for persistent server administration rather than editing server files yourself."
+    ],
+    "pitfalls": "A name lookup can fail and a player can disconnect before later work finishes. Administrative and world-changing commands need deliberate permission checks. System-information fields can be absent when host capabilities are not granted.",
+    "related": "tutorial-player"
+  },
+  "player": {
+    "title": "Read and change player state",
+    "intro": "Player brings together identity, health, food, experience, movement, skin, client information, presentation and gameplay actions.",
+    "steps": [
+      "Get a Player from a lookup, event or CommandSender.AsPlayer.",
+      "Read the relevant getter before applying a change; use the declared units and option/result cases.",
+      "Await async actions such as teleportation and inventory work; report failures through your command or logs."
+    ],
+    "pitfalls": "Console command senders are not players. Client-edition-specific features may not work on both editions. Ownership still matters when a call transfers a world, item or text component.",
+    "related": "scenario-panel"
+  },
+  "command": {
+    "title": "Build commands and parse their arguments",
+    "intro": "A command is a tree: literal nodes match fixed words, argument nodes consume typed values, and executable nodes have handlers. Completion suggestions use a separate callback.",
+    "steps": [
+      "Choose names and build the literal/argument tree.",
+      "Attach execution handlers to nodes that should run; register the permission and command during load.",
+      "Read ConsumedArgs using the argument type you registered, then return a command result or error."
+    ],
+    "pitfalls": "Do not assume the sender is a player. Suggestion handlers are not execution handlers. The C++ execute_with_handler and suggest_with_handler wrappers encode handler pointers; raw C handlers dispatch by ID.",
+    "related": "example-command"
+  },
+  "permission": {
+    "title": "Protect commands and distinguish host grants",
+    "intro": "Permission definitions set the policy for plugin command nodes. A check answers whether a subject may use a feature; it does not grant WASI capabilities.",
+    "steps": [
+      "Prefix plugin command nodes with the metadata name and a colon.",
+      "Choose a restrictive default for administrative actions.",
+      "Register the definition, attach its node to the command, and check permissions for other entry points as needed."
+    ],
+    "pitfalls": "Allow defaults are useful in examples but inappropriate for many destructive or privileged operations. Host grants such as http.outbound are declared in metadata and approved separately.",
+    "related": "concepts-commands"
+  },
+  "event": {
+    "title": "Respond to game activity and edit cancellable events",
+    "intro": "The event interface defines event kinds, priorities, typed payloads and accessors. Choose the event type first, then use the matching getter/setter.",
+    "steps": [
+      "Register the event type, priority and blocking behavior.",
+      "Extract the matching payload and check the result before reading it.",
+      "For an edit or cancellation, write the updated payload back through the correct setter in a blocking handler."
+    ],
+    "pitfalls": "Non-blocking handlers can suspend but their edits are not accepted. The event resource is borrowed for the handler; owned payload results have their own cleanup rules. The C++ generator quirk is explained in the event example.",
+    "related": "scenario-chat"
+  },
+  "scheduler": {
+    "title": "Run work later or repeatedly",
+    "intro": "The scheduler calls a registered task after a delay or periodically. It is suitable for announcements, score refreshes and deferred work.",
+    "steps": [
+      "Express delay and period in ticks: 20 ticks is one second at normal tick rate.",
+      "Store the returned task ID if you will need to cancel it.",
+      "Cancel repeating tasks during unload and keep task-owned state valid until work finishes."
+    ],
+    "pitfalls": "A task is not a dedicated thread. Slow external work can overlap other callbacks, so do not assume one global state slot is safe. C must finish each task export once.",
+    "related": "example-scheduler"
+  },
+  "text": {
+    "title": "Build chat, titles and formatted messages",
+    "intro": "TextComponent represents structured Minecraft text. Use plain text for user input, translation for client-localized messages, and legacy/JSON constructors when the input format is intentional.",
+    "steps": [
+      "Start with Text for literal content or a translation constructor for a translation key.",
+      "Apply formatting or composition using the declared resource ownership rules.",
+      "Pass the resulting component to the player, sender or broadcast method."
+    ],
+    "pitfalls": "Untrusted input should not be treated as JSON or formatting instructions. FromJson returns a result that needs checking. Moving a component transfers its resource handle.",
+    "related": "tutorial-text"
+  },
+  "logging": {
+    "title": "Report useful diagnostics",
+    "intro": "Logging sends messages to the server log with a severity level. It is different from sending a player a chat message.",
+    "steps": [
+      "Log plugin load success and actionable failures.",
+      "Choose trace/debug for detail, info for normal lifecycle messages and warn/error for problems.",
+      "Include operation context without logging credentials or private user data."
+    ],
+    "pitfalls": "LogTracing is a specialized tracing transport, not the normal beginner logging API. Avoid a log line every tick or per inventory slot in normal operation.",
+    "related": "example-hello"
+  },
+  "common": {
+    "title": "Understand shared value types",
+    "intro": "Common supplies coordinates, game modes, colors, NBT and other types reused by many modules. Learn the type once rather than recreating a competing representation.",
+    "steps": [
+      "Distinguish integer block positions from floating-point entity positions.",
+      "Use enum constants instead of guessed numeric IDs.",
+      "For variants and NBT, inspect the discriminant before reading the selected value."
+    ],
+    "pitfalls": "A variant stores one selected case. Resource handles and ordinary value records have different lifetime rules; generated C free helpers also apply to nested strings/lists."
+  },
+  "uuid": {
+    "title": "Convert persistent player identifiers",
+    "intro": "UUID helpers convert between the API identifier representation and its textual form. UUIDs are preferable to display names when storing identity.",
+    "steps": [
+      "Obtain the UUID from a player or an explicit parse result.",
+      "Check parsing failure before using an input string as an identity.",
+      "Format it for logs or persistent keys using the supplied conversion."
+    ],
+    "pitfalls": "A UUID is an identifier, not proof of authentication or permission. Name-to-UUID lookup policy belongs to your application and server configuration."
+  },
+  "world": {
+    "title": "Work with blocks, entities and world services",
+    "intro": "World exposes blocks, time, weather, entity access, generation and world-scoped services. Related entity and chunk resources also live in this interface.",
+    "steps": [
+      "Obtain the intended world explicitly; do not silently assume every operation targets the overworld.",
+      "Use block positions for block operations and entity positions for movement.",
+      "Await methods marked async and keep handles/state alive across suspension."
+    ],
+    "pitfalls": "Chunk loading and generation can be expensive. World-changing calls need permission checks at the plugin entry point. Treat custom generation and AI callbacks as advanced features with carefully managed lifetimes.",
+    "related": "scenario-clock"
+  },
+  "entity": {
+    "title": "Describe entity behavior and shared entity data",
+    "intro": "This module defines entity-related values and behaviors used across spawning, movement and gameplay. Entity handles themselves are also exposed through the world interface.",
+    "steps": [
+      "Start from a player/world entity accessor rather than fabricating a handle.",
+      "Choose the specific entity capability or data type needed for the operation.",
+      "Check optional lookups and results before applying changes."
+    ],
+    "pitfalls": "An entity can disappear between callbacks. An entity type identifier is not a live entity handle. Do not retain borrowed handles after their callback."
+  },
+  "entity-types": {
+    "title": "Choose entity types",
+    "intro": "EntityTypes enumerates the types the API can refer to. Use it when an operation asks what kind of entity to create or inspect.",
+    "steps": [
+      "Find the named entity type in this reference.",
+      "Pass the generated enum constant to the operation that requests it.",
+      "Inspect the spawning operation result rather than assuming every type can spawn in every context."
+    ],
+    "pitfalls": "Enum values are API constants, not an invitation to hard-code protocol IDs. Availability and behavior also depend on the host implementation."
+  },
+  "entity-statuses": {
+    "title": "Trigger named entity status effects",
+    "intro": "Entity statuses identify short entity notifications or animations. They are not persistent potion effects or general-purpose packets.",
+    "steps": [
+      "Pick the named status matching the intended animation or notification.",
+      "Use it with the entity/player method that accepts an entity status.",
+      "Test on the client editions you support."
+    ],
+    "pitfalls": "A status notification does not necessarily change authoritative gameplay state. Use the corresponding gameplay API when you need a lasting change."
+  },
+  "inventory": {
+    "title": "Read slots and move item stacks",
+    "intro": "Inventory APIs cover generic containers, player inventories and specialized operations. Slot queries, insertion and removal have different result meanings.",
+    "steps": [
+      "Obtain the inventory and inspect its size before addressing a slot.",
+      "Check optional slot contents before dereferencing an item.",
+      "For add/remove operations, inspect leftovers or remaining counts and decide where they go."
+    ],
+    "pitfalls": "Successful insertion can still leave items that did not fit. Do not discard leftovers accidentally. Many mutations suspend and consume item handles.",
+    "related": "tutorial-inventory"
+  },
+  "item-stack": {
+    "title": "Create and edit an item stack",
+    "intro": "An ItemStack combines an item identity, count and components. Build the stack before handing it to an inventory, player or GUI.",
+    "steps": [
+      "Construct an item stack with a valid item ID and the intended count.",
+      "Configure its display or components using the appropriate data structures.",
+      "Transfer it to the destination and handle leftovers or errors."
+    ],
+    "pitfalls": "A stack is not a block in the world. Resource transfer means the old handle must not be reused; components may have their own nested values and optional fields.",
+    "related": "scenario-welcome"
+  },
+  "data-components": {
+    "title": "Customize the data carried by items",
+    "intro": "Data components describe item properties such as names, lore and specialized gameplay data. Their structured types are used by item-stack operations.",
+    "steps": [
+      "Find the component and the exact payload type.",
+      "Fill required fields and choose the correct variant case.",
+      "Apply it through the item API, checking the result if one is returned."
+    ],
+    "pitfalls": "A component payload must match its component type. Do not substitute arbitrary NBT or strings for a structured variant; retain all backing data until an async operation completes."
+  },
+  "gui": {
+    "title": "Create interactive inventory menus",
+    "intro": "GUI APIs construct server-managed menus with inventories and interaction events. The display is only one part of a menu; you must also handle player actions.",
+    "steps": [
+      "Choose a supported menu shape and populate its inventory.",
+      "Open it for a player and register the relevant interaction/close events.",
+      "Validate the menu and clicked slot in the handler before applying an action."
+    ],
+    "pitfalls": "A visual menu is not an authorization boundary. Handle item movement, duplicate clicks and closed/disconnected players; keep menu state scoped to the correct player.",
+    "related": "tutorial-ui"
+  },
+  "screens": {
+    "title": "Select inventory screen layouts",
+    "intro": "Screens defines the screen kinds and layout-related values used by inventory/UI operations.",
+    "steps": [
+      "Choose a screen type that matches the inventory size and intended use.",
+      "Use the generated enum/value in the GUI operation that requests it.",
+      "Check client behavior using the corresponding menu recipe."
+    ],
+    "pitfalls": "Different screen types have different layout expectations. A type name alone does not document every slot rule; use the target GUI operation’s contract.",
+    "related": "tutorial-ui"
+  },
+  "forms": {
+    "title": "Build Bedrock Edition forms",
+    "intro": "Forms describes Bedrock client form payloads and responses. It is useful for buttons, questions and settings presented outside a chest inventory.",
+    "steps": [
+      "Check that the target feature is appropriate for Bedrock clients.",
+      "Build the form with the required title, controls and response representation.",
+      "Handle dismissal and validate returned choices before changing server state."
+    ],
+    "pitfalls": "Bedrock forms are not Java dialogs. Treat responses as untrusted input and associate them with the correct player/request.",
+    "related": "tutorial-ui"
+  },
+  "java-dialogs": {
+    "title": "Build Java Edition dialogs",
+    "intro": "JavaDialogs describes structured dialogs for supported Java clients. Use it for explicit confirmation or input when the client feature is available.",
+    "steps": [
+      "Choose the dialog kind and required body/actions.",
+      "Send it through the relevant player API.",
+      "Handle the response through the supported action/event mechanism and validate it."
+    ],
+    "pitfalls": "Do not assume every client version or Bedrock client supports Java dialogs. Dialog text is presentation; enforce permissions again when an action executes.",
+    "related": "tutorial-ui"
+  },
+  "scoreboard": {
+    "title": "Display objectives and player scores",
+    "intro": "Scoreboards organize objectives, score entries, teams and display slots. Java and Bedrock support have distinct exposed types.",
+    "steps": [
+      "Create or obtain the scoreboard for the intended world/player.",
+      "Add an objective with a stable internal name, then set entries and a display slot.",
+      "Update existing entries deliberately and remove stale lines/objectives on cleanup."
+    ],
+    "pitfalls": "Display titles and internal IDs serve different purposes. Repeated updates with changing line text can leave old entries behind; clean them up.",
+    "related": "scenario-sidebar"
+  },
+  "boss-bar": {
+    "title": "Show persistent progress bars",
+    "intro": "Boss bars present progress and text to selected players. Keep the returned bar handle to update or remove it later.",
+    "steps": [
+      "Construct a bar with the intended title and style.",
+      "Add the intended viewers and update progress when your state changes.",
+      "Remove viewers and release the bar during cleanup."
+    ],
+    "pitfalls": "A displayed bar does not implement the underlying game mechanic. Use the documented progress representation and avoid recreating a bar every tick.",
+    "related": "tutorial-ui"
+  },
+  "display": {
+    "title": "Describe display-entity presentation",
+    "intro": "Display supplies structured settings used by display-related world/entity APIs, such as visual transformations or presentation options.",
+    "steps": [
+      "Choose the display/entity operation first.",
+      "Build its typed settings with explicit position/transform choices.",
+      "Keep visual updates tied to a task or event and clean up created entities."
+    ],
+    "pitfalls": "Display appearance is distinct from collision and gameplay state. Verify client support and do not assume a visual transform moves an entity’s authoritative position."
+  },
+  "particles": {
+    "title": "Choose particle effects and their payloads",
+    "intro": "Particles provides particle variants and options for visual effects. Some particles require additional data, not just a named enum.",
+    "steps": [
+      "Select the particle and inspect its payload fields.",
+      "Choose the target player/world, location and count in the sending operation.",
+      "Use occasional or bounded effects instead of unbounded per-tick broadcasts."
+    ],
+    "pitfalls": "Particle payloads vary by variant. Effects are presentation, not proof a gameplay action succeeded.",
+    "related": "scenario-welcome"
+  },
+  "sounds": {
+    "title": "Select sounds and sound categories",
+    "intro": "Sound values and categories describe what to play and how the client groups it. Sending a sound uses a player or world API.",
+    "steps": [
+      "Select a sound and category.",
+      "Choose the intended listeners and position.",
+      "Supply volume/pitch according to the sending function’s contract."
+    ],
+    "pitfalls": "Sound playback is a client effect. A raw number is not necessarily a portable sound identifier; use named API values where available.",
+    "related": "scenario-welcome"
+  },
+  "status-effect": {
+    "title": "Apply and inspect potion-style effects",
+    "intro": "StatusEffect defines effect types and instances used by player/entity effect operations. An instance combines the type with duration and other settings.",
+    "steps": [
+      "Build the effect instance using the desired type and documented duration unit.",
+      "Apply it through the target entity/player method and await if required.",
+      "Decide whether to replace, remove or preserve an existing effect."
+    ],
+    "pitfalls": "Amplifier, duration and visibility flags have separate meanings. Do not assume an amplifier is a human-facing level without checking the field documentation."
+  },
+  "potions": {
+    "title": "Look up potion definitions",
+    "intro": "Potions describes potion-related identifiers and data used by item/gameplay APIs. It complements, rather than replaces, status-effect instances.",
+    "steps": [
+      "Identify whether you need a potion item or an active status effect.",
+      "Choose the matching potion definition/value.",
+      "Use the destination operation’s result and ownership rules."
+    ],
+    "pitfalls": "A potion definition does not automatically apply an effect to a player. Item creation and active effect application are separate operations."
+  },
+  "damage-types": {
+    "title": "Choose a damage cause",
+    "intro": "Damage types classify the cause of damage for the APIs that accept it. They let the host apply the relevant gameplay rules.",
+    "steps": [
+      "Choose the damage cause matching the actual action.",
+      "Supply it to the player/entity damage operation.",
+      "Observe any result or resulting event rather than assuming the target lost health."
+    ],
+    "pitfalls": "Changing health directly and applying damage are different operations. Damage may interact with cancellation, invulnerability and other host rules."
+  },
+  "attributes": {
+    "title": "Change entity attributes with modifiers",
+    "intro": "Attributes represents base properties and named modifiers used by entity/player APIs. Prefer a scoped modifier when your effect should be reversible.",
+    "steps": [
+      "Obtain the target attribute and inspect its current value.",
+      "Create a modifier with a stable identity and intended operation.",
+      "Remove that modifier when the feature ends instead of blindly resetting unrelated state."
+    ],
+    "pitfalls": "Base values and modifiers are different layers. Multiple plugins may affect the same attribute; overwriting a base value can conflict with other mechanics."
+  },
+  "enchantments": {
+    "title": "Register and inspect enchantments",
+    "intro": "EnchantmentManager exposes definition registration and lookup. A custom definition describes metadata and constraints; gameplay behavior still needs implementation.",
+    "steps": [
+      "Get the manager from the server.",
+      "Register a namespaced definition with its levels, slots and exclusions.",
+      "Add event logic for the actual effect and check registration errors."
+    ],
+    "pitfalls": "Registering a lifesteal definition does not implement healing on hit. Keep IDs stable and avoid the reserved vanilla namespace.",
+    "related": "scenario-enchantment"
+  },
+  "recipe": {
+    "title": "Register and manage crafting recipes",
+    "intro": "RecipeManager provides custom recipe registration and lookup. Recipe types have different ingredient/result shapes.",
+    "steps": [
+      "Choose a recipe kind matching the mechanic.",
+      "Build its namespaced ID, ingredient representation and result stack.",
+      "Check registration results and plan cleanup or replacement on reload."
+    ],
+    "pitfalls": "Ingredients, item stacks and recipe IDs are different types. A successful registration does not prove the recipe behaves as intended in every client/workbench path."
+  },
+  "advancement": {
+    "title": "Read advancement definitions and progress",
+    "intro": "Advancement types describe advancement information and per-player progress used by server/player APIs.",
+    "steps": [
+      "Find the advancement by its stable identifier.",
+      "Read the player’s progress and inspect optional/missing data.",
+      "Use the specific grant/revoke operation only after validating the intended criteria."
+    ],
+    "pitfalls": "A display name is not a registry ID. Definition information and a player’s progress are separate data; avoid assuming a missing lookup means completed."
+  },
+  "statistics": {
+    "title": "Query named player statistics",
+    "intro": "Statistics supplies categories and custom-statistic identifiers for player statistic operations.",
+    "steps": [
+      "Choose the statistic category.",
+      "Supply the matching identifier type for that category.",
+      "Read or modify it through the player API that accepts it."
+    ],
+    "pitfalls": "Different categories can require different identifiers. Statistics are not a substitute for a plugin-owned persistent database."
+  },
+  "game-rules": {
+    "title": "Read and set world game rules",
+    "intro": "Game rules are named world settings with typed values. Use the correct boolean or numeric representation instead of treating every rule as text.",
+    "steps": [
+      "Select the intended world and rule.",
+      "Inspect the rule’s expected value type.",
+      "Apply the change through world APIs and confirm the result."
+    ],
+    "pitfalls": "Rules affect other players and plugins in that world. Put a permission check around command entry points and avoid resetting unrelated rules on unload."
+  },
+  "game-events": {
+    "title": "Refer to named world game events",
+    "intro": "GameEvents contains identifiers for Minecraft game-event concepts used by other operations. These differ from the plugin event-dispatch interface.",
+    "steps": [
+      "Find the game event required by the target API call.",
+      "Supply the named value with the relevant location or source parameters.",
+      "Use the event module instead when you want to subscribe to plugin callbacks."
+    ],
+    "pitfalls": "A Minecraft game-event identifier is not an event handler registration. Do not confuse game-events with context.RegisterEvent and event.EventType."
+  },
+  "block-entity": {
+    "title": "Read typed block-entity data",
+    "intro": "BlockEntity represents extra state attached to special blocks, beyond ordinary block type and state.",
+    "steps": [
+      "Locate the world and block position first.",
+      "Check that a block entity exists and select the matching typed payload.",
+      "Apply supported updates using the documented setter and result."
+    ],
+    "pitfalls": "Not every block has a block entity. A type mismatch or unloaded block needs handling; do not read a variant case without checking it."
+  },
+  "biomes": {
+    "title": "Refer to biome values",
+    "intro": "Biomes provides biome-related values used by world generation and lookup APIs.",
+    "steps": [
+      "Choose a biome identifier/value accepted by the target world operation.",
+      "Keep registry identifiers separate from human-facing names.",
+      "For custom biome registration, use the server configuration record and inspect its result."
+    ],
+    "pitfalls": "Biome registration and assigning a biome to terrain are different steps. Do not hard-code protocol numeric IDs as stable registry identities."
+  },
+  "datapack": {
+    "title": "Inspect and manage datapacks",
+    "intro": "DatapackManager exposes datapack information and operations without requiring the plugin to manipulate server files directly.",
+    "steps": [
+      "Get the datapack manager from the server.",
+      "Inspect available/enabled entries before applying a change.",
+      "Await reload or mutation calls where declared and report failures clearly."
+    ],
+    "pitfalls": "Reloads can affect recipes and registry-backed features used by other plugins. Do not assume cached handles or identifiers remain meaningful after a reload."
+  },
+  "i18n": {
+    "title": "Translate plugin-facing content",
+    "intro": "Internationalization helpers manage translations and language-related text. Choose them when a literal English string is not sufficient.",
+    "steps": [
+      "Choose stable translation keys and supply the expected placeholders.",
+      "Register or retrieve translations using the declared locale/key representation.",
+      "Use TextComponent translation features when the client should translate the message."
+    ],
+    "pitfalls": "Server-side translation and client translation keys are not interchangeable. Preserve placeholders and choose a fallback policy in your plugin."
+  },
+  "ipc": {
+    "title": "Send messages between loaded plugins",
+    "intro": "IPC exchanges byte messages with another plugin identified by metadata name. The sender gets a reply or a failure.",
+    "steps": [
+      "Agree on a small, versioned message format with the recipient plugin.",
+      "Send to the recipient metadata name and handle the outer transport result.",
+      "Handle the recipient’s own success/error result separately."
+    ],
+    "pitfalls": "A plugin cannot message itself. The recipient may be absent, unload or reject the message. Validate bytes before parsing and do not trust the caller merely because it is another plugin.",
+    "related": "scenario-ipc"
+  },
+  "java-packets": {
+    "title": "Use low-level Java protocol data",
+    "intro": "JavaPackets defines packet records and variants for advanced protocol integrations. Prefer higher-level player/world APIs when they express the task.",
+    "steps": [
+      "Confirm the client protocol/version you intend to support.",
+      "Choose the exact packet variant and fill its typed fields.",
+      "Send or intercept using the matching API/event, preserving authoritative server state."
+    ],
+    "pitfalls": "Packet layouts are version-sensitive. A packet that changes the client view may leave server state unchanged; this module is an advanced escape hatch, not the recommended beginner starting point."
+  },
+  "bedrock-packets": {
+    "title": "Use low-level Bedrock protocol data",
+    "intro": "BedrockPackets defines structured packet payloads for Bedrock-specific integrations.",
+    "steps": [
+      "Confirm the target client edition and supported protocol.",
+      "Construct only the matching variant and required payload.",
+      "Use the appropriate send/interception path and validate on a Bedrock client."
+    ],
+    "pitfalls": "Java and Bedrock packets are not interchangeable. Prefer forms, player presentation or world APIs before manually emitting protocol messages."
+  },
+  "gametest": {
+    "title": "Write automated game-behavior checks",
+    "intro": "Gametest exposes test contexts, assertions, sequences and world helpers for in-game verification. It is separate from compiling a WebAssembly component.",
+    "steps": [
+      "Set up a controlled test world/structure and explicit expected behavior.",
+      "Use the test resource and callback forms required by the test API.",
+      "Make success/failure conditions bounded so a test cannot wait indefinitely."
+    ],
+    "pitfalls": "A compile pass does not validate game behavior. Test coordinates and callback lifetimes follow their own contracts; inspect the exact method documentation."
+  },
+  "gametest-callbacks": {
+    "title": "Wire game-test callbacks",
+    "intro": "These exported callbacks dispatch game-test actions back into your plugin. Most users should register them through the wrapper callback table.",
+    "steps": [
+      "Choose the callback type required by the game-test operation.",
+      "Register the corresponding function in the wrapper callback structure.",
+      "Retain only the handles the contract explicitly permits and finish async invocations correctly."
+    ],
+    "pitfalls": "Exported callbacks are called by the host. The synchronous and async callback signatures are different; do not cast between them.",
+    "related": "api-module-gametest"
+  }
+}

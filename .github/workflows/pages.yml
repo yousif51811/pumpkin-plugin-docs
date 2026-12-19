@@ -1,0 +1,58 @@
+name: Validate docs and publish Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-node@v7.2.0
+        with:
+          node-version: '24'
+      - name: Build the self-contained guide
+        run: node scripts/build.mjs
+      - name: Check reference coverage and project-site paths
+        run: |
+          python3 scripts/check-reference.py
+          python3 scripts/check-pages.py
+          git diff --exit-code -- index.html
+      - name: Stage the static site
+        run: |
+          mkdir -p work/pages
+          cp index.html .nojekyll work/pages/
+      - name: Upload the Pages site
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5.0.1
+        with:
+          path: work/pages
+          include-hidden-files: true
+
+  # Publishing is explicit: enable Settings > Pages > GitHub Actions, then
+  # run this workflow on main. Pushes and pull requests still validate the site.
+  deploy:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/configure-pages@v6.0.0
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5.0.1

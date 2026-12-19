@@ -1,0 +1,141 @@
+<h3 id="api-learning-path">Choose your first task</h3>
+<p>Start with the <a href="#quick-start">hello-plugin build</a> and <a href="#example-command">command example</a>. A snippet below is a helper function, not a standalone plugin: call it from that plugin’s handler. A complete plugin includes metadata, registration, handlers and their cleanup. Never paste a fragment into get_metadata, which cannot call the host.</p>
+<div class="table-wrap"><table><thead><tr><th>I want to…</th><th>Start with</th><th>Then look up</th></tr></thead><tbody>
+<tr><td>Reply in chat or show a title</td><td><a href="#tutorial-text">Text and messaging</a></td><td><a href="#api-module-text">Text</a>, <a href="#api-module-player">Player</a></td></tr>
+<tr><td>Find, inspect or heal a player</td><td><a href="#tutorial-player">Player workflow</a></td><td><a href="#api-module-server">Server lookup</a>, <a href="#scenario-panel">Player panel</a></td></tr>
+<tr><td>Give or count items</td><td><a href="#tutorial-inventory">Inventory workflow</a></td><td><a href="#api-module-inventory">Inventory</a>, <a href="#api-module-item-stack">Item stacks</a></td></tr>
+<tr><td>Change blocks, time or weather</td><td><a href="#tutorial-world">World workflow</a></td><td><a href="#api-module-world">World</a>, <a href="#scenario-clock">Clock recipe</a></td></tr>
+<tr><td>Protect an area or filter chat</td><td><a href="#tutorial-events">Event edits and cancellation</a></td><td><a href="#api-module-event">Event payloads</a></td></tr>
+<tr><td>Make menus, scoreboards or progress bars</td><td><a href="#tutorial-ui">Choose a UI</a></td><td><a href="#api-module-gui">GUI</a>, <a href="#api-module-scoreboard">Scoreboard</a>, <a href="#api-module-boss-bar">Boss bar</a></td></tr>
+<tr><td>Save data or call a web API</td><td><a href="#tutorial-services">Services and permissions</a></td><td><a href="#scenario-join-counter">Persistent counter</a>, <a href="#wasi-http">HTTP setup</a></td></tr>
+<tr><td>Add recipes, effects or enchantments</td><td><a href="#tutorial-gameplay">Gameplay extensions</a></td><td><a href="#api-module-recipe">Recipes</a>, <a href="#api-module-status-effect">Effects</a>, <a href="#api-module-enchantments">Enchantments</a></td></tr>
+</tbody></table></div>
+<h3 id="tutorial-text">Send literal text without fighting ownership</h3>
+<p><strong>Goal:</strong> send one online player a greeting. Use Text for literal messages, FromLegacyString for intentional legacy formatting, and Translate for a client translation key. A TextComponent is an owned host resource, not a C string. Construct it, transfer it into the sending call, and do not drop it a second time.</p>
+<p><strong>C:</strong> plugin_string_dup creates a length-aware input. Text constructs the component from it; release the temporary string after that synchronous construction. Send consumes the component. <strong>C++:</strong> a temporary TextComponent can be passed directly into SendSystemMessage; local owned handles clean themselves up. The overlay flag is false for ordinary chat and true for the action bar.</p>
+<h3 id="tutorial-player">Look up a player, handle absence, then act</h3>
+<p><strong>Setup:</strong> call this helper from a command/task with its Server handle. In C, borrow the owned server before passing it. The helper does not own or drop that borrowed server. The caller should reply “player not found” when the function returns false.</p>
+      <div class="code-pair">
+        <div class="code-head">
+          <div class="code-tabs" role="tablist" aria-label="Language">
+            <button class="code-tab is-active" role="tab" data-lang="c" aria-selected="true">C</button>
+            <button class="code-tab" role="tab" data-lang="cpp" aria-selected="false">C++</button>
+          </div>
+          <span class="code-file" data-file-c="reference/snippets/player_lookup.c" data-file-cpp="reference/snippets/player_lookup.cpp">reference/snippets/player_lookup.c</span>
+          <button class="copy-btn" data-copy type="button"><span>Copy</span></button>
+        </div>
+        <div class="code-pane" data-lang="c" data-label="C">
+          <pre><code data-src="reference/snippets/player_lookup.c"></code></pre>
+        </div>
+        <div class="code-pane" data-lang="cpp" data-label="C++" hidden>
+          <pre><code data-src="reference/snippets/player_lookup.cpp"></code></pre>
+        </div>
+      </div>
+
+
+<p><strong>Expected result:</strong> an exact online-name match receives one chat message. A miss returns false without sending anything. Test both paths and a disconnect around the lookup. For a self-only command, use sender.AsPlayer instead and handle the console case before accessing player APIs.</p>
+<p><strong>Heal example:</strong> after the permission/player checks, read the player’s maximum and use the synchronous setter. This avoids hard-coding a health maximum that another mechanic may change.</p>
+      <div class="code-pair">
+        <div class="code-head">
+          <div class="code-tabs" role="tablist" aria-label="Language">
+            <button class="code-tab is-active" role="tab" data-lang="c" aria-selected="true">C</button>
+            <button class="code-tab" role="tab" data-lang="cpp" aria-selected="false">C++</button>
+          </div>
+          <span class="code-file" data-file-c="reference/snippets/heal_player.c" data-file-cpp="reference/snippets/heal_player.cpp">reference/snippets/heal_player.c</span>
+          <button class="copy-btn" data-copy type="button"><span>Copy</span></button>
+        </div>
+        <div class="code-pane" data-lang="c" data-label="C">
+          <pre><code data-src="reference/snippets/heal_player.c"></code></pre>
+        </div>
+        <div class="code-pane" data-lang="cpp" data-label="C++" hidden>
+          <pre><code data-src="reference/snippets/heal_player.cpp"></code></pre>
+        </div>
+      </div>
+
+
+<p>For a complete command with player-only handling, see <a href="#scenario-panel">/panel</a>. Do not expose heal/fly merely because the API permits the operation; choose the command permission policy first.</p>
+<h3 id="tutorial-inventory">Count items, then give an item with an overflow policy</h3>
+<p><strong>Read-only setup:</strong> GetInventory returns PlayerInventory; AsInventory obtains the generic Inventory view for slot/count queries. These are resource handles, not independent copies of the item contents. C releases both owned handles; C++ uses scope cleanup.</p>
+      <div class="code-pair">
+        <div class="code-head">
+          <div class="code-tabs" role="tablist" aria-label="Language">
+            <button class="code-tab is-active" role="tab" data-lang="c" aria-selected="true">C</button>
+            <button class="code-tab" role="tab" data-lang="cpp" aria-selected="false">C++</button>
+          </div>
+          <span class="code-file" data-file-c="reference/snippets/inventory_query.c" data-file-cpp="reference/snippets/inventory_query.cpp">reference/snippets/inventory_query.c</span>
+          <button class="copy-btn" data-copy type="button"><span>Copy</span></button>
+        </div>
+        <div class="code-pane" data-lang="c" data-label="C">
+          <pre><code data-src="reference/snippets/inventory_query.c"></code></pre>
+        </div>
+        <div class="code-pane" data-lang="cpp" data-label="C++" hidden>
+          <pre><code data-src="reference/snippets/inventory_query.cpp"></code></pre>
+        </div>
+      </div>
+
+
+<p><strong>Expected result:</strong> the helper returns the number of matching apples in the inventory view. Test an empty inventory and stacks split across slots. To inspect a particular slot, check GetSize, call GetItem and handle its optional empty result.</p>
+<p><strong>Complete plugin:</strong> /giftapple constructs one apple and awaits PlayerInventory.GiveItem. It deliberately passes drop_leftover=true, so a full inventory drops overflow at the player’s feet. With false, the optional return is the leftover stack you must handle. This demonstration grants its command to everyone; change that default before using it on a public server.</p>
+      <div class="code-pair">
+        <div class="code-head">
+          <div class="code-tabs" role="tablist" aria-label="Language">
+            <button class="code-tab is-active" role="tab" data-lang="c" aria-selected="true">C</button>
+            <button class="code-tab" role="tab" data-lang="cpp" aria-selected="false">C++</button>
+          </div>
+          <span class="code-file" data-file-c="examples/scenarios/c/inventory_gift.c" data-file-cpp="examples/scenarios/cpp/inventory_gift.cpp">examples/scenarios/c/inventory_gift.c</span>
+          <button class="copy-btn" data-copy type="button"><span>Copy</span></button>
+        </div>
+        <div class="code-pane" data-lang="c" data-label="C">
+          <pre><code data-src="examples/scenarios/c/inventory_gift.c"></code></pre>
+        </div>
+        <div class="code-pane" data-lang="cpp" data-label="C++" hidden>
+          <pre><code data-src="examples/scenarios/cpp/inventory_gift.cpp"></code></pre>
+        </div>
+      </div>
+
+
+<ol><li>Build with make -C examples and load only one variant: inventory-gift-c or inventory-gift-cpp. Both variants register /giftapple.</li><li>Run /giftapple as a player. Expect one apple and a reply. Invoke from the console: expect the player-only reply and no item.</li><li>Fill the inventory, then run the command. Expect overflow at the player’s feet. Test on a controlled server so dropped items are easy to observe.</li><li>In C, note the static output storage, immediate-return branch, waitable set, callback cleanup and busy guard. The callback finishes the original command once. A second invocation receives a busy reply instead of overwriting in-flight state.</li></ol>
+<p>Do not copy this single-slot C state design into overlapping operations without the guard. A scalable implementation needs separate state for each in-flight invocation. C++ coroutine locals naturally belong to that invocation, but shared global state still requires deliberate handling.</p>
+<h3 id="tutorial-world">Choose the right world and coordinate system</h3>
+<p>Get the world from the player when the action should happen where that player is. Use a server world lookup for an explicit named/dimension target. A floating-point Position is for entities; integer BlockPos is for blocks. Chunk-local block X/Z are 0–15 and must not be confused with full world coordinates.</p>
+      <div class="code-pair">
+        <div class="code-head">
+          <div class="code-tabs" role="tablist" aria-label="Language">
+            <button class="code-tab is-active" role="tab" data-lang="c" aria-selected="true">C</button>
+            <button class="code-tab" role="tab" data-lang="cpp" aria-selected="false">C++</button>
+          </div>
+          <span class="code-file" data-file-c="reference/snippets/world_query.c" data-file-cpp="reference/snippets/world_query.cpp">reference/snippets/world_query.c</span>
+          <button class="copy-btn" data-copy type="button"><span>Copy</span></button>
+        </div>
+        <div class="code-pane" data-lang="c" data-label="C">
+          <pre><code data-src="reference/snippets/world_query.c"></code></pre>
+        </div>
+        <div class="code-pane" data-lang="cpp" data-label="C++" hidden>
+          <pre><code data-src="reference/snippets/world_query.cpp"></code></pre>
+        </div>
+      </div>
+
+
+<p><strong>Expected result:</strong> the returned value is the current world time. The helper performs no mutation and releases its world handle. For a full command that displays time and changes weather, use <a href="#scenario-clock">/clock</a>: time changes are synchronous, rain/thunder changes are awaited separately.</p>
+<p>For block edits, read the <a href="#api-world-world-set-block">SetBlock</a> update flags and packed C argument layout. Check authorization before editing and use a test region. Teleport consumes a destination world handle and may suspend; see the <a href="#scenario-welcome">welcome-kit sequence</a> for ordering item grants and movement.</p>
+<h3 id="tutorial-events">Cancel or rewrite an event correctly</h3>
+<ol><li>Choose the event kind and register its handler with blocking=true when edits must affect gameplay. Registering a listener alone does not make it mutable.</li><li>Use the getter for that exact event type and inspect its result. A different getter is an error, not an alternative cast.</li><li>Change the cancellation/message/payload fields and send the payload back through the matching setter. Inspect its result.</li><li>Release owned payload data; never keep the borrowed Event resource after the callback ends. If a call suspends, preserve the state required until completion.</li></ol>
+<p>Compare the complete <a href="#scenario-protect">region protection</a> and <a href="#scenario-chat">chat filter</a> pairs. In C++, use the documented borrowed-event workaround for this wit-bindgen version. Test an allowed action and a blocked action; logging a cancellation attempt is not evidence the host accepted it.</p>
+<h3 id="tutorial-ui">Choose the smallest UI that fits the task</h3>
+<div class="table-wrap"><table><thead><tr><th>Need</th><th>API path</th><th>Implementation decisions</th></tr></thead><tbody>
+<tr><td>One-time message/title/sound</td><td><a href="#scenario-welcome">Player presentation</a></td><td>Use chat versus action bar intentionally; match client-edition support.</td></tr>
+<tr><td>Persistent list of numbers</td><td><a href="#scenario-sidebar">Scoreboard objective and sidebar slot</a></td><td>Keep internal IDs stable, update scores and remove stale lines.</td></tr>
+<tr><td>Progress indicator</td><td><a href="#api-module-boss-bar">BossBar</a></td><td>Create the bar, add viewers, retain its handle and await updates. SetHealth is 0–1, not 0–100.</td></tr>
+<tr><td>Clickable inventory menu</td><td><a href="#api-module-gui">GUI and inventory</a></td><td>Choose a screen, populate slots, open it and validate click/close events. GetInventory itself can suspend.</td></tr>
+<tr><td>Bedrock questionnaire</td><td><a href="#api-module-forms">Forms</a></td><td>Handle dismissal and validate the response against the current request.</td></tr>
+<tr><td>Java dialog</td><td><a href="#api-module-java-dialogs">JavaDialogs</a></td><td>Confirm client-version support and validate actions on the server.</td></tr>
+</tbody></table></div>
+<p>A menu is a view of plugin state, not an authority boundary. Recheck permission and target state when a click executes, because a player may close/reopen a menu or the underlying game state may change. Use per-player state and bounded update schedules; remove viewers and cancel tasks on cleanup.</p>
+<h3 id="tutorial-services">Combine timers, files, HTTP and IPC safely</h3>
+<p><strong>Timers:</strong> a scheduler handler receives a Server. Store the returned task ID and cancel repeats during unload. Start with the <a href="#example-scheduler">paired timer example</a>. A delayed task does not require a blocking sleep loop.</p>
+<p><strong>Persistence:</strong> use Context.GetDataFolder and request fs.read.data/fs.write.data in metadata. On a noninteractive host, pre-approve the matching plugin name in pumpkin.toml. Handle a missing first-run file and malformed saved data; write a replacement file before replacing the last known-good value where feasible. The <a href="#scenario-join-counter">counter recipe</a> shows the actual C/C++ file path.</p>
+<p><strong>HTTP:</strong> this is WASI HTTP, not a Pumpkin server method. Follow <a href="#wasi-http">the binding/link and permission setup</a>. Transport completion is separate from a 2xx HTTP status. Start the send before writing request body/trailers. The C helper allows one request at a time; do not reuse its state during another login/command. Plan body limits and timeout handling before adapting it for untrusted responses.</p>
+<p><strong>IPC:</strong> choose a recipient metadata name and a versioned message format. Check transport/addressing errors separately from the recipient’s error reply. The <a href="#scenario-ipc">ping/pong plugin</a> implements both sides; it cannot send to itself.</p>
+<h3 id="tutorial-gameplay">Extend gameplay without confusing definitions and effects</h3>
+<ol><li><strong>Items and recipes:</strong> create a namespaced recipe definition of the correct shape, provide typed ingredients and output, register through RecipeManager and inspect the result. Giving a stack directly is a separate operation.</li><li><strong>Enchantments:</strong> register a definition with its constraints, then add gameplay handlers for the actual mechanic. The <a href="#scenario-enchantment">lifesteal registration example</a> intentionally does not heal on hit by itself.</li><li><strong>Status effects:</strong> construct StatusEffectInstance, read the documented duration/amplifier fields, and await Player.AddEffect or the relevant living-entity method. Preserve the C packed argument storage while it is pending.</li><li><strong>Attributes:</strong> use stable modifier identities for temporary effects and remove only your own modifier. Avoid resetting a base value that another plugin also changes.</li><li><strong>Advanced systems:</strong> use the module reference for advancements, statistics, datapacks, custom biomes, generation, AI and packets. Prefer the higher-level operation before implementing a low-level packet or generator.</li></ol>
+<p><strong>Verification ladder:</strong> first compile against the pinned headers; then validate the Wasm component; then load it on a compatible server; finally exercise both success and failure paths in game. These are different checks. For gameplay regression tests, explore <a href="#api-module-gametest">Gametest</a>.</p>

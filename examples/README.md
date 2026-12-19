@@ -26,13 +26,19 @@ examples/
     │   ├── custom_enchantment.c   registers example:lifesteal
     │   ├── sidebar.c              scoreboard objective + sidebar display
     │   ├── join_counter.c         persistent counter in the plugin data folder
-    │   └── ipc_ping.c             IPC echo handler + /ipc command
+    │   ├── ipc_ping.c             IPC echo handler + /ipc command
+    │   ├── http_fetch.c, skin_http.c  WASI HTTP and cached Mojang skins
+    │   ├── welcome_kit.c, chat_filter.c  join effects and chat edits
+    │   └── world_clock.c, player_panel.c, inventory_gift.c
     └── cpp/
         ├── protect_region.cpp
         ├── custom_enchantment.cpp
         ├── sidebar.cpp
         ├── join_counter.cpp
-        └── ipc_ping.cpp
+        ├── ipc_ping.cpp
+        ├── http_fetch.cpp, skin_http.cpp
+        ├── welcome_kit.cpp, chat_filter.cpp
+        └── world_clock.cpp, player_panel.cpp, inventory_gift.cpp
 ```
 
 | Source | Plugin metadata name | Output under `build/` |
@@ -56,6 +62,21 @@ examples/
 | `scenarios/cpp/join_counter.cpp` | `join-counter-cpp` | `scenarios/cpp/join_counter.wasm` |
 | `scenarios/cpp/ipc_ping.cpp` | `ipc-echo-cpp` | `scenarios/cpp/ipc_ping.wasm` |
 
+| `scenarios/c/http_fetch.c` | `http-fetch-c` | `scenarios/c/http_fetch.wasm` |
+| `scenarios/c/skin_http.c` | `skin-http-c` | `scenarios/c/skin_http.wasm` |
+| `scenarios/c/welcome_kit.c` | `welcome-kit-c` | `scenarios/c/welcome_kit.wasm` |
+| `scenarios/c/chat_filter.c` | `chat-filter-c` | `scenarios/c/chat_filter.wasm` |
+| `scenarios/c/world_clock.c` | `world-clock-c` | `scenarios/c/world_clock.wasm` |
+| `scenarios/c/player_panel.c` | `player-panel-c` | `scenarios/c/player_panel.wasm` |
+| `scenarios/c/inventory_gift.c` | `inventory-gift-c` | `scenarios/c/inventory_gift.wasm` |
+| `scenarios/cpp/http_fetch.cpp` | `http-fetch-cpp` | `scenarios/cpp/http_fetch.wasm` |
+| `scenarios/cpp/skin_http.cpp` | `skin-http-cpp` | `scenarios/cpp/skin_http.wasm` |
+| `scenarios/cpp/welcome_kit.cpp` | `welcome-kit-cpp` | `scenarios/cpp/welcome_kit.wasm` |
+| `scenarios/cpp/chat_filter.cpp` | `chat-filter-cpp` | `scenarios/cpp/chat_filter.wasm` |
+| `scenarios/cpp/world_clock.cpp` | `world-clock-cpp` | `scenarios/cpp/world_clock.wasm` |
+| `scenarios/cpp/player_panel.cpp` | `player-panel-cpp` | `scenarios/cpp/player_panel.wasm` |
+| `scenarios/cpp/inventory_gift.cpp` | `inventory-gift-cpp` | `scenarios/cpp/inventory_gift.wasm` |
+
 Note that `c/01-hello` and `c/02-command` both use the metadata name `hello-c`, and `cpp/01-hello` / `cpp/02-command` both use `hello-cpp` — load only one of each pair at a time in a single server, because Pumpkin skips a second plugin with the same metadata name.
 
 ## Requirements
@@ -65,7 +86,7 @@ Note that `c/01-hello` and `c/02-command` both use the metadata name `hello-c`, 
    - Use version **34**, not 35 or newer: newer SDKs emit cooperative-threading features that Pumpkin 0.3.x cannot load yet.
    - Use the `wasip3` compilers, not `wasm32-wasip2-*`: the p2 target fails to link against the Pumpkin libraries with `undefined symbol: __wasm_get_stack_pointer`.
 
-2. **Pumpkin plugin API package** (`Pumpkin-MC/pumpkin-api-c`, rolling `CI` release tag) with `include/` and `lib/libpumpkin-api.a` (C) and `lib/libpumpkin-api-cpp.a` (C++). Keep the headers and libraries from the same download together.
+2. **Pumpkin plugin API package** (`Pumpkin-MC/pumpkin-api-c`, rolling `CI` release tag) with `include/` and `lib/libpumpkin-api.a` (C) and `lib/libpumpkin-api-cpp.a` (C++). Keep the headers and libraries from the same download together. This guide is pinned to release asset `pumpkin-api-c-e9ee92d.tar.xz` (API 0.2.1); see `../reference/version.json` for exact provenance.
 
 By default the build expects:
 
@@ -103,7 +124,7 @@ WASM_TOOLS=/path/to/wasm-tools scripts/verify.sh
 It prints one `ok` or `FAIL` line per source and exits non-zero on any failure. Expected last line:
 
 ```
-30 compiled, 0 failed
+32 compiled, 0 failed
 ```
 
 ### Exact per-file commands
@@ -163,13 +184,11 @@ See `../index.html` (sections "Quick start", "Reference → pumpkin.toml" and "T
 
 ## Verification status
 
-The original 18 sources were recorded as compiling with wasi-sdk 34 (`clang 23.1.0-wasi-sdk`, target `wasm32-unknown-wasip3`) and pass `wasm-tools validate` (wasm-tools 1.264.0).
-
-They have **not** been run against a live Pumpkin server in this repository's build environment. Loading, in-game behaviour and the server's permission prompts are described from the API and the Pumpkin server source, and should be confirmed on your server.
+All 32 complete plugin sources compiled with wasi-sdk 34 on macOS x86_64 against API commit `e9ee92dd9357b0cbb71d239e3a1461d2af59016a` (`pumpkin:plugin@0.2.1`). All 32 resulting components passed wasm-tools 1.264.0 validation. These checks do not establish live server behavior; no in-game session was run.
 
 ## Added scenarios and WASI HTTP
 
-The guide now includes 30 plugin sources: four small examples and eleven scenarios in each language. The six added recipes are `http_fetch`, `skin_http`, `welcome_kit`, `chat_filter`, `world_clock` and `player_panel`, under `examples/scenarios/{c,cpp}/` (or `scenarios/{c,cpp}/` from this folder). Each builds to the matching `build/scenarios/<language>/<name>.wasm`.
+The guide now includes 32 plugin sources: four small examples and twelve scenarios in each language. The six added recipes are `http_fetch`, `skin_http`, `welcome_kit`, `chat_filter`, `world_clock` and `player_panel`, under `examples/scenarios/{c,cpp}/` (or `scenarios/{c,cpp}/` from this folder). Each builds to the matching `build/scenarios/<language>/<name>.wasm`.
 
 | Scenario | Metadata names (C / C++) | Try it |
 | --- | --- | --- |
@@ -188,4 +207,10 @@ The build automatically links `vendor/wasihttp/{c,cpp}/wasihttp.{c,cpp}` and its
 
 Start Send before writing request body/trailers. C resumes through the matching export callback and supports only one active HTTP request per plugin; its body pointer lasts only through the completion callback. C++ uses `co_await` and returns owned data; check transport success and HTTP status separately. Both helpers use HTTPS, buffer entire responses and contain simple JSON field extractors rather than complete parsers.
 
-The historical compile/validation results above apply to the original 18 sources. The twelve added scenario sources are documented and embedded, but were not recompiled or run on a live server during this documentation update. A complete verification run should end with `30 compiled, 0 failed`.
+A complete verification run should end with `32 compiled, 0 failed`. The reference also contains eight compiler-checked fragments; those are helper functions rather than standalone plugins.
+
+## Inventory gift recipe
+
+`scenarios/c/inventory_gift.c` and `scenarios/cpp/inventory_gift.cpp` produce `build/scenarios/c/inventory_gift.wasm` and `build/scenarios/cpp/inventory_gift.wasm`. Metadata names are `inventory-gift-c` and `inventory-gift-cpp`. Both register `/giftapple`, so load one variant at a time. The complete walkthrough is in the guide’s Inventory section.
+
+The command gives one apple and deliberately drops overflow at the player’s feet. It rejects console senders. The C implementation serializes its async operation with a busy guard and keeps result storage alive through the callback. The permission defaults to Allow for a test server; restrict it before deploying publicly.

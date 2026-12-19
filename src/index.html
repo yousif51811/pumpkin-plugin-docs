@@ -1174,6 +1174,21 @@ details .details-body > :last-child { margin-bottom: 0; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition-duration: .001ms !important; animation-duration: .001ms !important; }
 }
+
+/* Complete reference: bounded code panes and expandable symbol cards. */
+.api-directory { display:flex; flex-wrap:wrap; gap:8px; margin:20px 0; }
+.api-directory a { padding:5px 10px; border:1px solid var(--line); border-radius:8px; background:var(--bg-elev); font-size:.85rem; }
+.api-symbol { border:1px solid var(--line); border-radius:10px; margin:9px 0; background:var(--bg-elev); scroll-margin-top:86px; }
+.api-symbol > summary { cursor:pointer; padding:12px 14px; overflow-wrap:anywhere; }
+.api-symbol > summary strong { font-family:var(--font-mono); font-size:.86rem; }
+.api-symbol > summary .muted { font-size:.75rem; margin-left:10px; display:inline-block; white-space:nowrap; }
+.api-symbol-body { padding:0 15px 15px; }
+.api-symbol-body .code-pair { margin:14px 0; }
+.api-symbol-body pre { max-height:380px; }
+.api-wit { white-space:pre-wrap; overflow-wrap:anywhere; }
+.api-support { margin:12px 0; }
+.api-support > summary { cursor:pointer; font-weight:650; padding:10px; }
+@media print { .api-symbol-body pre { max-height:none; } }
 </style>
 </head>
 <body id="top">
@@ -1249,6 +1264,12 @@ details .details-body > :last-child { margin-bottom: 0; }
     <a class="toc-sub" href="#scenario-clock">Inspect world time and weather</a>
     <a class="toc-sub" href="#scenario-panel">Inspect and change player state</a>
 
+    <p class="toc-group">Complete API</p>
+    <a href="#api-reference">All functions and types</a>
+    <a class="toc-sub" href="#api-learning-path">Find a task</a>
+    <a class="toc-sub" href="#api-contracts">Read signatures</a>
+    <a class="toc-sub" href="#tutorial-inventory">Inventory walkthrough</a>
+    <a class="toc-sub" href="#api-binding-support">Wrappers &amp; cleanup helpers</a>
     <p class="toc-group">Help &amp; reference</p>
     <a href="#troubleshooting">6. Troubleshooting</a>
     <a href="#reference">7. Cheat sheet</a>
@@ -1279,7 +1300,7 @@ details .details-body > :last-child { margin-bottom: 0; }
       </div>
       <div class="pill-row">
         <span class="pill">C and C++ side by side</span>
-        <span class="pill">30 C/C++ plugin sources · wasi-sdk 34</span>
+        <span class="pill">Full API reference · 32 complete plugins</span>
         <span class="pill">Prompts to hand tricky parts to your coding agent</span>
         <span class="pill">Written for first-time plugin authors</span>
       </div>
@@ -1379,13 +1400,13 @@ tar -xzf wasi-sdk-34.0-x86_64-linux.tar.gz
 
         <li>
           <h3>Get the Pumpkin plugin API package <span class="step-time">about 2 min</span></h3>
-          <p>The API package (repo <code>Pumpkin-MC/pumpkin-api-c</code>, which covers both C and C++) contains the C/C++ headers and prebuilt static libraries your plugin links against. There are no stable releases while Pumpkin is pre-release; the project publishes rolling builds on a release tag called <strong>CI</strong>. Open <a href="https://github.com/Pumpkin-MC/pumpkin-api-c/releases/tag/CI">the CI release page</a>, copy the newest archive's filename (it looks like <code>pumpkin-api-c-&lt;short-sha&gt;.tar.xz</code>), and download it:</p>
+          <p>The API package (repo <code>Pumpkin-MC/pumpkin-api-c</code>, which covers both C and C++) contains the C/C++ headers and prebuilt static libraries your plugin links against. There are no stable releases while Pumpkin is pre-release; the project publishes rolling builds on a release tag called <strong>CI</strong>. Open <a href="https://github.com/Pumpkin-MC/pumpkin-api-c/releases/tag/CI">the CI release page</a>, use the documented asset <code>pumpkin-api-c-e9ee92d.tar.xz</code> for the API 0.2.1 reference below. The tag is rolling: if that asset has been replaced, select the matching API commit or review the version changes before using newer headers. Download it:</p>
           <pre data-title="Terminal"><code>cd ~/opt
 
-# Replace SHORT_SHA with the newest asset on the CI release page.
-curl -LO https://github.com/Pumpkin-MC/pumpkin-api-c/releases/download/CI/pumpkin-api-c-SHORT_SHA.tar.xz
-tar -xJf pumpkin-api-c-SHORT_SHA.tar.xz
-mv pumpkin-api-c-SHORT_SHA ~/opt/pumpkin-api
+# Pinned package used by this guide and its compiler checks.
+curl -LO https://github.com/Pumpkin-MC/pumpkin-api-c/releases/download/CI/pumpkin-api-c-e9ee92d.tar.xz
+tar -xJf pumpkin-api-c-e9ee92d.tar.xz
+mv pumpkin-api-c-e9ee92d ~/opt/pumpkin-api
 
 # Check what you got:
 ls ~/opt/pumpkin-api/include ~/opt/pumpkin-api/lib</code></pre>
@@ -1536,7 +1557,7 @@ My environment: [Linux x86_64 / macOS arm64 / WSL] with files under ~/opt.
 
 Do these steps, checking each one before moving on:
 1. Install wasi-sdk 34 (NOT 35 or newer) at ~/opt/wasi-sdk-34.0-x86_64-linux. Use the wasi-sdk-34 release from https://github.com/WebAssembly/wasi-sdk/releases. Verify ~/opt/wasi-sdk-34.0-x86_64-linux/bin/wasm32-wasip3-clang --version works.
-2. Download the newest CI release of https://github.com/Pumpkin-MC/pumpkin-api-c (asset name looks like pumpkin-api-c-&lt;short-sha&gt;.tar.xz) and unpack it to ~/opt/pumpkin-api. Confirm include/pumpkin_api.h, include/pumpkin_api.hpp, lib/libpumpkin-api.a and lib/libpumpkin-api-cpp.a exist.
+2. Download the documented e9ee92d API asset from the CI release of https://github.com/Pumpkin-MC/pumpkin-api-c (asset name looks like pumpkin-api-c-&lt;short-sha&gt;.tar.xz) and unpack it to ~/opt/pumpkin-api. Confirm include/pumpkin_api.h, include/pumpkin_api.hpp, lib/libpumpkin-api.a and lib/libpumpkin-api-cpp.a exist.
 3. Create a small test plugin folder with a C file main.c and a C++ file main.cpp. Each should log one line on load and return success (you can model them on a minimal Pumpkin plugin: get_metadata + on_load + REGISTER_PUMPKIN_PLUGIN).
 4. Build them with EXACTLY these toolchain rules:
    - C: wasm32-wasip3-clang -Oz -I$HOME/opt/pumpkin-api/include $HOME/opt/pumpkin-api/lib/libpumpkin-api.a main.c -o hello-c.wasm -mexec-model=reactor
@@ -1930,9 +1951,10 @@ Show the complete task handler, on_load, on_unload, and any callback fields need
     <!-- ============================ SCENARIOS ============================ -->
     <section class="doc-section">
       <p class="eyebrow">Part 5 · Real scenarios</p>
-      <h2 id="scenarios">Real scenarios: eleven “how do I build…” recipes</h2>
+      <h2 id="scenarios">Real scenarios: practical “how do I build…” recipes</h2>
       <p class="lead">These are the kinds of plugins people actually ask for, written as complete C and C++ examples. Each one combines ideas from earlier parts, with verification scope recorded in the reference section. Read the code, read the notes, then use the “Try it” steps to see it work.</p>
 
+      <p>The <a href="#tutorial-inventory">inventory walkthrough</a> adds a twelfth recipe: a complete /giftapple command with explicit overflow and async handling.</p>
       <h3 id="scenario-protect">Scenario 1 · Protect a region around the origin</h3>
       <p><strong>What it does:</strong> cancels block breaking inside a 17 × 17 block box (x and z from −8 to 8, at any height) and tells the player why. This is the simplest form of area protection — and the clearest example of a <em>blocking</em> event handler that changes the game's decision.</p>
       <div class="code-pair">
@@ -2389,6 +2411,8 @@ allowed_permissions = ["http.outbound", "fs.read.data", "fs.write.data"]</code><
 
     </section>
     <!-- ============================ TROUBLESHOOTING ============================ -->
+    <!-- API_REFERENCE -->
+
     <section class="doc-section">
       <p class="eyebrow">Part 6 · When something goes wrong</p>
       <h2 id="troubleshooting">Troubleshooting</h2>
@@ -2668,6 +2692,7 @@ Look up exact function/type names in the installed headers (include/plugin.h and
       <p class="lead">Short, lookup-friendly pages: the exact build commands, every <code>[plugins]</code> config key, the server's plugin commands, a map from tasks to API calls in both languages, the host permission list, a glossary, and an honest account of how the examples were verified.</p>
 
       <h3 id="ref-build">Build &amp; verify cheat sheet</h3>
+      <p>The API reference and current build checks use release asset <code>pumpkin-api-c-e9ee92d.tar.xz</code>, API 0.2.1. Keep its headers and libraries together; rolling CI assets may later change.</p>
       <p>Set these two variables once per shell; every command below uses them:</p>
       <pre data-title="Terminal"><code>export WASI_SDK_PATH="$HOME/opt/wasi-sdk-34.0-x86_64-linux"
 export PUMPKIN_API_DIR="$HOME/opt/pumpkin-api"</code></pre>
@@ -3005,32 +3030,25 @@ return {
     └── scenarios/
         ├── c/                     ← protect_region.c, custom_enchantment.c,
         │                            sidebar.c, join_counter.c, ipc_ping.c, http_fetch.c, skin_http.c,
-        │                            welcome_kit.c, chat_filter.c, world_clock.c, player_panel.c
-        └── cpp/                   ← same eleven scenarios in C++</code></pre>
+        │                            welcome_kit.c, chat_filter.c, world_clock.c, player_panel.c, inventory_gift.c
+        └── cpp/                   ← same twelve scenarios in C++</code></pre>
 
       <h3 id="ref-verified">How this was verified — and what wasn't</h3>
-      <p>Every code listing on this page is generated from the files in <code>examples/</code> by <code>scripts/build.mjs</code>; nothing is hand-copied. The original 18 source files were compiled with the exact commands in the <a href="#ref-build">build cheat sheet</a>, and each resulting <code>.wasm</code> was checked with <code>wasm-tools validate</code>.</p>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>What was checked</th><th>How</th><th>Result</th></tr></thead>
-          <tbody>
-            <tr><td>C examples &amp; scenarios (9 files)</td><td><code>wasm32-wasip3-clang -Oz … libpumpkin-api.a … -mexec-model=reactor</code></td><td class="muted">all compiled, 0 errors</td></tr>
-            <tr><td>C++ examples &amp; scenarios (9 files)</td><td><code>wasm32-wasip3-clang++ -Oz -std=c++23 -fbracket-depth=1024 -fno-exceptions … libpumpkin-api-cpp.a … -mexec-model=reactor</code></td><td class="muted">all compiled, 0 errors</td></tr>
-            <tr><td>WebAssembly validity</td><td><code>wasm-tools validate</code> on the original 18 outputs</td><td class="muted">18/18 valid</td></tr>
-            <tr><td>Component interface sanity</td><td><code>wasm-tools component wit</code> on a hello build</td><td class="muted">imports <code>pumpkin:plugin/*@0.2.0</code></td></tr>
-            <tr><td>Toolchain</td><td>clang 23.1.0-wasi-sdk (target <code>wasm32-unknown-wasip3</code>), wasm-tools 1.264.0, wasi-sdk 34</td><td class="muted">as documented</td></tr>
-            <tr><td>Page code matches sources</td><td><code>node scripts/build.mjs</code> embeds files and fails if any example is missing or unreferenced</td><td class="muted">passes</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <p>The guide now embeds 30 plugin sources (15 C and 15 C++), including twelve newly documented scenario sources. The original compile/validation results above cover only the earlier 18. The documentation update checks source coverage and build command generation; it does not claim a fresh 30-plugin compilation or live-server test.</p>
+      <p>The current reference is pinned to <code>pumpkin:plugin@0.2.1</code> (API <code>e9ee92dd9357b0cbb71d239e3a1461d2af59016a</code>, WIT <code>432e61d3891e5d9845d92c3df173c2c1e28c3277</code>). All code listings are embedded directly from their source files.</p>
+      <div class="table-wrap"><table><thead><tr><th>Check</th><th>Result and scope</th></tr></thead><tbody>
+      <tr><td>Public API inventory</td><td>3,109 declarations across 48 interfaces/worlds; all 1,942 functions mapped to matching C and C++ signatures.</td></tr>
+      <tr><td>Complete plugin builds</td><td>32/32 compile with wasi-sdk 34 / clang 23.1.0-wasi-sdk on macOS x86_64 and the pinned API headers/libraries.</td></tr>
+      <tr><td>WebAssembly validity</td><td>32/32 pass wasm-tools 1.264.0 validate. A hello component exposes pumpkin:plugin/*@0.2.1 imports.</td></tr>
+      <tr><td>Tutorial fragments</td><td>8/8 pass compiler syntax/type checks; fragments are not standalone loadable plugins.</td></tr>
+      <tr><td>Documentation integrity</td><td>Snapshot hashes, module coverage, symbol mappings, internal anchors and source embeds are checked. No network is required to rebuild.</td></tr>
+      </tbody></table></div>
       <h4>What was <em>not</em> verified</h4>
       <ul>
         <li><strong>No live server run.</strong> The build environment had no runnable Pumpkin server, so the compiled plugins were validated as WebAssembly but not executed in-game. Runtime behaviour described on this page (chat messages, scoreboard rendering, enchantment registration being accepted, IPC replies, permission console prompts) is derived from the API, the examples and the host source, not from an observed play session. Try each plugin on a server as you go — the "Try it" boxes say what you should see.</li>
         <li><strong>Enchantment gameplay is not automatic.</strong> The custom enchantment scenario registers a definition and logs success/failure; it does not implement a gameplay effect.</li>
         <li><strong>C vs C++ examples differ in a few small ways.</strong> <code>03-events</code>: the C version sends a generic welcome, the C++ version includes the player's name. <code>04-scheduler</code>: the C++ version broadcasts to chat, the C version logs to the console.</li>
         <li><strong>Host-side facts</strong> (plugin folder, config keys and defaults, permission names and descriptions, <code>/plugin</code> command behaviour and its <code>pumpkin:command.plugin</code> permission, permission cache location, data-folder path, IPC addressing and self-send rejection) were read from the Pumpkin server source (<code>Pumpkin-MC/Pumpkin</code>, snapshot at commit <code>8020f16a2bb0b2386e92077b9b93958b6e936325</code>), not from running commands in game. Pumpkin is pre-release, so re-check against your server version if something differs.</li>
-        <li><strong>Only wasi-sdk 34's Linux x86_64 build was tested.</strong> macOS / Windows (WSL) instructions use the same steps but the downloads and archive names differ.</li>
+        <li><strong>The current update tested wasi-sdk 34 on macOS x86_64; the original 18-example guide also recorded a Linux x86_64 build.</strong> macOS / Windows (WSL) instructions use the same steps but the downloads and archive names differ.</li>
       </ul>
       <div class="callout note">
         <span class="callout-title">Re-run the checks yourself</span>
@@ -3185,6 +3203,19 @@ node scripts/build.mjs</code></pre>
     if (!btn.querySelector("svg")) btn.insertAdjacentHTML("afterbegin", copyIcon);
   });
 
+  function revealApiTarget() {
+    var id;
+    try { id = decodeURIComponent(window.location.hash.slice(1)); } catch (_) { return; }
+    var target = doc.getElementById(id);
+    if (!target) return;
+    var node = target;
+    while (node) { if (node.tagName === "DETAILS") node.open = true; node = node.parentElement; }
+    // Language selection and snippet headers can change heights above a deep link.
+    // Scroll after those layout changes for both headings and symbol cards.
+    window.requestAnimationFrame(function () { target.scrollIntoView({ block:"start" }); });
+  }
+  window.addEventListener("hashchange", revealApiTarget);
+  revealApiTarget();
   /* ---------------- Copy buttons ---------------- */
   function copyText(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -3278,7 +3309,7 @@ node scripts/build.mjs</code></pre>
       var parts = [];
       var node = heading.nextElementSibling;
       while (node && !/^H[23]$/.test(node.tagName)) {
-        if (!node.hasAttribute("data-no-search")) parts.push(node.textContent || "");
+        if (!node.hasAttribute("data-no-search") && !node.hasAttribute("data-api-symbol")) parts.push(node.textContent || "");
         node = node.nextElementSibling;
       }
       var body = parts.join(" ").replace(/\s+/g, " ").trim();
@@ -3289,6 +3320,11 @@ node scripts/build.mjs</code></pre>
         body: body,
         haystack: (title + " " + body).toLowerCase()
       });
+    });
+    Array.prototype.forEach.call(doc.querySelectorAll("[data-api-symbol]"), function (symbol) {
+      var title = symbol.querySelector("summary").textContent.trim();
+      var body = symbol.textContent.replace(/\s+/g, " ").trim();
+      items.push({ id:symbol.id, title:title, level:4, body:body, aliases:(symbol.getAttribute("data-api-names") || "").toLowerCase().split(/\s+/), haystack:(title+" "+body).toLowerCase() });
     });
     return items;
   }
@@ -3336,6 +3372,7 @@ node scripts/build.mjs</code></pre>
       var score = 0;
       var lowerTitle = item.title.toLowerCase();
       terms.forEach(function (t) {
+        if (item.aliases && item.aliases.some(function (name) { return name === t || name.split("::").pop() === t; })) score += 50;
         if (lowerTitle.indexOf(t) !== -1) score += 12;
         if (lowerTitle.indexOf(t) === 0) score += 6;
         var count = item.body.toLowerCase().split(t).length - 1;

@@ -40,7 +40,7 @@ compile() { # <compiler> <flags...> -- <src> <out>
       echo "FAIL (invalid wasm) $src"
       fail=$((fail + 1)); return 1
     fi
-    echo "ok   $(realpath --relative-to="$EX" "$src")"
+    echo "ok   ${src#"$EX/"}"
     pass=$((pass + 1))
   else
     echo "FAIL $src"
@@ -73,7 +73,7 @@ for src in "$EX"/scenarios/c/*.c; do
             "$ROOT/vendor/wasihttp/c/wasihttp_component_type.o")
   fi
   compile "$src" "$BUILD/scenarios/c/$name.wasm" \
-    "$CC" -Oz -I"$PUMPKIN_API_DIR/include" "${http_c[@]}" \
+    "$CC" -Oz -I"$PUMPKIN_API_DIR/include" ${http_c[@]+"${http_c[@]}"} \
     "$PUMPKIN_API_DIR/lib/libpumpkin-api.a"
 done
 
@@ -87,7 +87,7 @@ for src in "$EX"/scenarios/cpp/*.cpp; do
   fi
   compile "$src" "$BUILD/scenarios/cpp/$name.wasm" \
     "$CXX" -Oz -std=c++23 -fbracket-depth=1024 -fno-exceptions \
-    -I"$PUMPKIN_API_DIR/include" "${http_cpp[@]}" \
+    -I"$PUMPKIN_API_DIR/include" ${http_cpp[@]+"${http_cpp[@]}"} \
     "$PUMPKIN_API_DIR/lib/libpumpkin-api-cpp.a"
 done
 

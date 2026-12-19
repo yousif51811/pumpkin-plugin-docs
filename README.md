@@ -13,6 +13,7 @@ A beginner-friendly, offline guide to writing Minecraft server plugins for [Pump
 - **8 compiler-checked tutorial fragments**, with clear setup and expected results.
 - Quick start, toolchain/build commands, permissions, troubleshooting and verification limits.
 - First-project guidance: choosing C/C++, a copyable command-plugin structure, an edit/build/reload loop, API/server/toolchain compatibility checks, and an async primer.
+- An offline interactive starter builder that previews and downloads a customized C or C++ command plugin project as a ZIP.
 
 The page has task-based entry points, a module directory, symbol search in both languages, expandable function/type cards, deep links, global C/C++ tabs, build-time syntax highlighting, copy buttons, light/dark themes and a mobile drawer. Existing guide links remain valid.
 

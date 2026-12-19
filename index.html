@@ -925,6 +925,21 @@ td code, th code { white-space: normal; }
   margin-bottom: 10px;
   font-size: 1rem;
 }
+.journey { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin:20px 0 26px; }
+.journey a { display:block; text-decoration:none; border:1px solid var(--line); border-radius:14px; background:var(--bg-elev); padding:16px; box-shadow:var(--shadow-sm); }
+.journey a:hover { border-color:var(--accent); transform:translateY(-1px); }
+.journey b { display:block; margin-bottom:5px; color:var(--ink); }
+.journey span { color:var(--ink-soft); font-size:.86rem; line-height:1.5; }
+.project-builder { border:1px solid var(--line); background:var(--bg-elev); border-radius:18px; padding:clamp(16px,3vw,26px); box-shadow:var(--shadow-sm); margin:18px 0 28px; }
+.project-controls { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin:16px 0; }
+.project-controls label { display:grid; gap:6px; font-size:.82rem; font-weight:700; color:var(--ink-soft); }
+.project-controls input,.project-controls select { min-width:0; width:100%; border:1px solid var(--line-strong); border-radius:9px; padding:10px 11px; background:var(--bg); color:var(--ink); font:inherit; }
+.project-preview { max-height:480px; overflow:auto; border-radius:12px; border:1px solid var(--line); background:var(--code-bg); padding:14px; }
+.project-preview pre { margin:0; white-space:pre; font-size:.77rem; line-height:1.55; color:var(--code-ink); }
+.project-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:14px; }
+.project-status { color:var(--ink-soft); font-size:.84rem; }
+button:disabled { opacity:.55; cursor:not-allowed; }
+@media(max-width:760px) { .journey { grid-template-columns:1fr; } .project-controls { grid-template-columns:1fr; } }
 .flow {
   display: flex;
   flex-wrap: wrap;
@@ -1254,12 +1269,13 @@ pre code .token.directive, pre code .token.macro, pre code .token.important { co
   <nav class="toc" id="toc" aria-label="Table of contents">
     <p class="toc-group">Getting started</p>
     <a href="#start-here">1. Start here</a>
-    <a href="#quick-start">2. Quick start</a>
+    <a href="#project-builder">2. Build a project</a>
     <a class="toc-sub" href="#first-command-project">Starter command project</a>
     <a class="toc-sub" href="#dev-loop">Edit, build &amp; reload</a>
+    <a href="#quick-start">3. Install tools &amp; load</a>
 
     <p class="toc-group">Core ideas</p>
-    <a href="#concepts">3. How plugins work</a>
+    <a href="#concepts">4. How plugins work</a>
     <a class="toc-sub" href="#concepts-model">The mental model</a>
     <a class="toc-sub" href="#concepts-lifecycle">Lifecycle of a plugin</a>
     <a class="toc-sub" href="#concepts-ownership">Handles &amp; ownership</a>
@@ -1270,12 +1286,12 @@ pre code .token.directive, pre code .token.macro, pre code .token.important { co
     <a class="toc-sub" href="#concepts-errors">Errors &amp; logging</a>
 
     <p class="toc-group">Hands-on</p>
-    <a href="#examples">4. Examples</a>
+    <a href="#examples">5. Examples</a>
     <a class="toc-sub" href="#example-hello">Hello, plugin</a>
     <a class="toc-sub" href="#example-command">A slash command</a>
     <a class="toc-sub" href="#example-events">Listening to events</a>
     <a class="toc-sub" href="#example-scheduler">Timers &amp; tasks</a>
-    <a href="#scenarios">5. Real scenarios</a>
+    <a href="#scenarios">6. Real scenarios</a>
     <a class="toc-sub" href="#scenario-protect">Protect a region</a>
     <a class="toc-sub" href="#scenario-enchantment">Custom enchantment</a>
     <a class="toc-sub" href="#scenario-sidebar">Sidebar scoreboard</a>
@@ -1295,8 +1311,8 @@ pre code .token.directive, pre code .token.macro, pre code .token.important { co
     <a class="toc-sub" href="#tutorial-inventory">Inventory walkthrough</a>
     <a class="toc-sub" href="#api-binding-support">Wrappers &amp; cleanup helpers</a>
     <p class="toc-group">Help &amp; reference</p>
-    <a href="#troubleshooting">6. Troubleshooting</a>
-    <a href="#reference">7. Cheat sheet</a>
+    <a href="#troubleshooting">7. Troubleshooting</a>
+    <a href="#reference">8. Cheat sheet</a>
     <a class="toc-sub" href="#ref-build">Build &amp; verify</a>
     <a class="toc-sub" href="#ref-config">pumpkin.toml</a>
     <a class="toc-sub" href="#ref-commands">Server commands</a>
@@ -1319,8 +1335,8 @@ pre code .token.directive, pre code .token.macro, pre code .token.important { co
       <h1 id="hero-title">Write your first <span class="grad">Pumpkin plugin</span></h1>
       <p class="lead">A friendly, step-by-step guide to writing Minecraft server plugins for Pumpkin in C or C++. No prior WebAssembly or C++ coroutine knowledge needed — you'll go from an empty folder to a working plugin, one small step at a time.</p>
       <div class="hero-cta">
-        <a class="btn btn-primary" href="#quick-start">Start the quick start →</a>
-        <a class="btn btn-ghost" href="#examples">Browse the examples</a>
+        <a class="btn btn-primary" href="#project-builder">Build an interactive starter →</a>
+        <a class="btn btn-ghost" href="#quick-start">Set up the tools first</a>
       </div>
       <div class="pill-row">
         <span class="pill">C and C++ side by side</span>
@@ -1340,27 +1356,10 @@ pre code .token.directive, pre code .token.macro, pre code .token.important { co
       <p><strong>Pumpkin</strong> is a Minecraft server written in Rust. A <strong>plugin</strong> is an add-on that runs inside the server's sandbox and reacts to game events — players joining, blocks breaking, commands being typed — or adds new features such as commands, custom enchantments, timers and scoreboards.</p>
       <p>Every Pumpkin plugin is just one file: a WebAssembly (<code>.wasm</code>) <em>component</em>. You do not recompile the server to add a plugin, and a plugin cannot freely read your files, open network connections, or crash the server's memory. Instead it asks the server for specific things through a fixed interface (called <strong>WIT</strong>), and the server checks permissions first. We will explain the details as they come up — no prior WebAssembly experience is assumed.</p>
 
-      <div class="card-grid">
-        <div class="card">
-          <div class="card-icon">1</div>
-          <h4>Quick start</h4>
-          <p>Five small steps: install the toolchain, grab the API, compile a hello plugin, and load it on a server.</p>
-        </div>
-        <div class="card">
-          <div class="card-icon">2</div>
-          <h4>Core ideas</h4>
-          <p>The handful of concepts that make everything else click: handles, async calls, events and permissions.</p>
-        </div>
-        <div class="card">
-          <div class="card-icon">3</div>
-          <h4>Examples &amp; scenarios</h4>
-          <p>Nine complete, compiled plugins in both C and C++ — from a slash command to a protected region and inter-plugin chat.</p>
-        </div>
-        <div class="card">
-          <div class="card-icon">4</div>
-          <h4>Troubleshooting &amp; reference</h4>
-          <p>Fixes for the errors beginners hit most, plus a config guide, an API map, a permission list and a glossary.</p>
-        </div>
+      <div class="journey" aria-label="Recommended learning path">
+        <a href="#project-builder"><b>1 · Make a starter project</b><span>Choose C or C++, name a command, preview the source and download the project.</span></a>
+        <a href="#quick-start"><b>2 · Set up and run it</b><span>Install the matching tools, build the component, then load it on a Pumpkin server.</span></a>
+        <a href="#concepts"><b>3 · Learn as you expand</b><span>Understand lifecycle, permissions and async calls, then follow a task tutorial or search the full API.</span></a>
       </div>
 
       <h3>How to read this guide</h3>
@@ -1399,11 +1398,42 @@ pre code .token.directive, pre code .token.macro, pre code .token.important { co
       </div>
     </section>
 
+    <!-- ============================ INTERACTIVE PROJECT ============================ -->
+    <section class="doc-section" aria-labelledby="project-builder-title">
+      <p class="eyebrow">Part 2 · Start by making something</p>
+      <h2 id="project-builder">Build your first command plugin</h2>
+      <p class="lead">Choose a language and names. The builder adapts the documented, complete <code>/hello &lt;name&gt;</code> plugin, shows the source, and downloads a project ZIP with a Makefile and setup notes. It runs in this page and works offline.</p>
+      <div class="project-builder" id="interactiveProject">
+        <h3 id="project-builder-title">Customize the starter</h3>
+        <div class="project-controls">
+          <label for="projectLanguage">Language
+            <select id="projectLanguage"><option value="c">C</option><option value="cpp">C++23</option></select>
+          </label>
+          <label for="projectName">Plugin name <span>(lowercase, use hyphens)</span>
+            <input id="projectName" value="my-greeter" maxlength="32" autocomplete="off" spellcheck="false">
+          </label>
+          <label for="projectCommand">Command name <span>(letters, digits, underscore)</span>
+            <input id="projectCommand" value="hello" maxlength="24" autocomplete="off" spellcheck="false">
+          </label>
+        </div>
+        <p>Players will run <code id="projectCommandPreview">/hello &lt;name&gt;</code>. The plugin registers a matching permission node, reads the name, and replies in chat. It requests no host capabilities.</p>
+        <div class="callout warn"><span class="callout-title">Before using this on a public server</span>The starter permission allows everyone to run the command so it is easy to try. Set a stricter command permission policy for commands that change game state.</div>
+        <div class="project-preview" aria-label="Generated source preview"><pre><code id="projectSourcePreview"></code></pre></div>
+        <div class="project-actions">
+          <button class="btn btn-primary" type="button" id="downloadProject">Download project ZIP</button>
+          <a class="btn btn-ghost" href="#quick-start">Next: install tools and run it →</a>
+          <span class="project-status" id="projectStatus" role="status" aria-live="polite">Ready to customize.</span>
+        </div>
+        <p class="small muted">The ZIP contains one source file, a Makefile, and a README. Set your wasi-sdk and API package paths, run <code>make</code>, then copy the resulting component to your server's <code>plugins/</code> folder. This builder does not upload your code anywhere.</p>
+      </div>
+      <p>Want to understand the project before downloading? Follow <a href="#first-command-project">the starter walkthrough</a>, then use the <a href="#concepts-async">async primer</a> to see why command registration resumes differently in C and C++.</p>
+    </section>
+
     <!-- ============================ QUICK START ============================ -->
     <section class="doc-section">
-      <p class="eyebrow">Part 2 · Hands-on</p>
+      <p class="eyebrow">Part 3 · Set up and run</p>
       <h2 id="quick-start">Quick start: your first plugin in 15 minutes</h2>
-      <p class="lead">We'll set up two folders under <code>~/opt</code>, write a tiny plugin that logs a message when it loads, compile it, and put it on a server. Follow along in a terminal; after this you can open <a href="#concepts">How plugins work</a> in any order.</p>
+      <p class="lead">Set up the compiler and matching Pumpkin API package, build the project you downloaded above (or the tiny hello plugin shown here), then load it on your server. If you're deciding where to start, follow the three steps at the top of this page.</p>
 
       <ol class="steps">
         <li>
@@ -1641,7 +1671,7 @@ wit<span class="token double-colon">::</span>Task<span class="token operator">&l
           </div>
           <div class="callout tip">
             <span class="callout-title">Build all examples at once</span>
-            The repo you're reading has every example under <code>examples/</code> plus a <code>Makefile</code>. From that folder, <code>make</code> builds all 18 plugins into <code>examples/build/</code>; override paths with <code>make WASI_SDK_PATH=… PUMPKIN_API_DIR=…</code>. If GNU <code>make</code> is not installed, run <code>WASI_SDK_PATH=… PUMPKIN_API_DIR=… scripts/verify.sh</code> — a bash script that compiles and validates every example the same way. A C++ compile takes several seconds (the command example around 7 s and about 2.4 MB of output); C builds finish in under a second.
+            The repo you're reading has every example under <code>examples/</code> plus a <code>Makefile</code>. From that folder, <code>make</code> builds all 32 plugins into <code>examples/build/</code>; override paths with <code>make WASI_SDK_PATH=… PUMPKIN_API_DIR=…</code>. If GNU <code>make</code> is not installed, run <code>WASI_SDK_PATH=… PUMPKIN_API_DIR=… scripts/verify.sh</code> — a bash script that compiles and validates every example the same way. C++ builds may take longer and produce larger components because they include the C++ runtime.
           </div>
         </li>
 
@@ -1762,7 +1792,7 @@ Report the compiler version, the two output file sizes, and any errors verbatim.
     </section>
     <!-- ============================ CONCEPTS ============================ -->
     <section class="doc-section">
-      <p class="eyebrow">Part 3 · Core ideas</p>
+      <p class="eyebrow">Part 4 · Core ideas</p>
       <h2 id="concepts">How plugins work</h2>
       <p class="lead">You can copy the examples without reading this part, but these eight ideas explain <em>why</em> the examples look the way they do. Read them once now and the code will feel much less mysterious — especially the async rules, which are the one thing that genuinely differs between C and C++.</p>
 
@@ -1963,7 +1993,7 @@ wasm32-wasip3-clang++ -Oz -std=c++23 -fbracket-depth=1024 -fno-exceptions -I[pat
     </section>
     <!-- ============================ EXAMPLES ============================ -->
     <section class="doc-section">
-      <p class="eyebrow">Part 4 · Hands-on</p>
+      <p class="eyebrow">Part 5 · Hands-on</p>
       <h2 id="examples">Examples: four small plugins, explained line by line</h2>
       <p class="lead">Each example below is a complete, standalone plugin in both C and C++. They build in order of difficulty: start with hello, then add a command, then react to a game event, then run something on a timer. Every code box is the exact source file from <code>examples/</code>.</p>
 
@@ -2837,7 +2867,7 @@ Show the complete task handler, on_load, on_unload, and any callback fields need
     </section>
     <!-- ============================ SCENARIOS ============================ -->
     <section class="doc-section">
-      <p class="eyebrow">Part 5 · Real scenarios</p>
+      <p class="eyebrow">Part 6 · Real scenarios</p>
       <h2 id="scenarios">Real scenarios: practical “how do I build…” recipes</h2>
       <p class="lead">These are the kinds of plugins people actually ask for, written as complete C and C++ examples. Each one combines ideas from earlier parts, with verification scope recorded in the reference section. Read the code, read the notes, then use the “Try it” steps to see it work.</p>
 
@@ -76501,7 +76531,7 @@ bool <span class="token function">exports_pumpkin_plugin_gametest_callbacks_invo
 
 
     <section class="doc-section">
-      <p class="eyebrow">Part 6 · When something goes wrong</p>
+      <p class="eyebrow">Part 7 · When something goes wrong</p>
       <h2 id="troubleshooting">Troubleshooting</h2>
       <p class="lead">Something not working? Find the stage where it failed first — the fix is usually obvious once you know whether the problem is in the compiler, the server load, or the behaviour you expected. Every message in the tables below is one you can actually see with this toolchain and server.</p>
 
@@ -76774,7 +76804,7 @@ Look up exact function/type names in the installed headers (include/plugin.h and
     </section>
     <!-- ============================ REFERENCE ============================ -->
     <section class="doc-section">
-      <p class="eyebrow">Part 7 · Keep this open while coding</p>
+      <p class="eyebrow">Part 8 · Keep this open while coding</p>
       <h2 id="reference">Reference &amp; cheat sheet</h2>
       <p class="lead">Short, lookup-friendly pages: the exact build commands, every <code>[plugins]</code> config key, the server's plugin commands, a map from tasks to API calls in both languages, the host permission list, a glossary, and an honest account of how the examples were verified.</p>
 
@@ -77177,6 +77207,155 @@ metadata<span class="token punctuation">.</span>permissions_count <span class="t
     set: function (k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
   };
 
+  /* ---------------- Offline interactive project builder ---------------- */
+  var projectLanguage = doc.getElementById("projectLanguage");
+  var projectName = doc.getElementById("projectName");
+  var projectCommand = doc.getElementById("projectCommand");
+  var projectPreview = doc.getElementById("projectSourcePreview");
+  var projectCommandPreview = doc.getElementById("projectCommandPreview");
+  var projectStatus = doc.getElementById("projectStatus");
+  var downloadProject = doc.getElementById("downloadProject");
+  var encoder = typeof TextEncoder !== "undefined" ? new TextEncoder() : null;
+
+  function projectValues() {
+    var name = projectName ? projectName.value.trim() : "";
+    var command = projectCommand ? projectCommand.value.trim() : "";
+    return {
+      name: name,
+      command: command,
+      language: projectLanguage ? projectLanguage.value : "c",
+      valid: /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/.test(name) && name.length <= 32 && /^[a-z][a-z0-9_]{0,23}$/.test(command)
+    };
+  }
+
+  function projectSource(values) {
+    var ext = values.language === "cpp" ? "cpp" : "c";
+    var sourcePath = "examples/" + ext + "/02-command/main." + ext;
+    var template = doc.querySelector('code[data-src="' + sourcePath + '"]');
+    if (!template) throw new Error("The command example source is missing from this page.");
+    return template.textContent
+      .replace(/hello-cpp/g, values.name)
+      .replace(/hello-c/g, values.name)
+      .replace(/hello:use/g, values.name + ":use")
+      .replace(/command-cpp\.wasm/g, values.name + ".wasm")
+      .replace(/command-c\.wasm/g, values.name + ".wasm")
+      .replace(/\/hello\b/g, "/" + values.command)
+      .replace(/"hello"/g, JSON.stringify(values.command));
+  }
+
+  function projectMakefile(values) {
+    var cpp = values.language === "cpp";
+    var ext = cpp ? "cpp" : "c";
+    var compiler = cpp ? "CXX" : "CC";
+    var lib = cpp ? "libpumpkin-api-cpp.a" : "libpumpkin-api.a";
+    var flags = cpp ? "-Oz -std=c++23 -fbracket-depth=1024 -fno-exceptions" : "-Oz";
+    return "WASI_SDK_PATH ?= $(HOME)/opt/wasi-sdk-34.0-x86_64-linux\n" +
+      "PUMPKIN_API_DIR ?= $(HOME)/opt/pumpkin-api\n" +
+      "" + compiler + " = $(WASI_SDK_PATH)/bin/wasm32-wasip3-clang" + (cpp ? "+" : "") + "\n" +
+      "TARGET := " + values.name + ".wasm\n\n" +
+      "all: build/$(TARGET)\n\n" +
+      "build/$(TARGET): main." + ext + "\n" +
+      "\tmkdir -p build\n" +
+      "\t$(" + compiler + ") " + flags + " -I$(PUMPKIN_API_DIR)/include $(PUMPKIN_API_DIR)/lib/" + lib + " $< -o $@ -mexec-model=reactor\n\n" +
+      "clean:\n\trm -rf build\n\n.PHONY: all clean\n";
+  }
+
+  function zipProject(files) {
+    if (!encoder) throw new Error("This browser does not support ZIP downloads.");
+    var crcTable = [];
+    for (var n = 0; n < 256; n++) {
+      var crc = n;
+      for (var bit = 0; bit < 8; bit++) crc = (crc & 1) ? (0xedb88320 ^ (crc >>> 1)) : (crc >>> 1);
+      crcTable[n] = crc >>> 0;
+    }
+    function crc32(bytes) {
+      var value = 0xffffffff;
+      for (var i = 0; i < bytes.length; i++) value = crcTable[(value ^ bytes[i]) & 255] ^ (value >>> 8);
+      return (value ^ 0xffffffff) >>> 0;
+    }
+    function join(chunks) {
+      var length = chunks.reduce(function (sum, item) { return sum + item.length; }, 0);
+      var result = new Uint8Array(length), offset = 0;
+      chunks.forEach(function (item) { result.set(item, offset); offset += item.length; });
+      return result;
+    }
+    var local = [], central = [], offset = 0;
+    var date = ((2026 - 1980) << 9) | (1 << 5) | 1;
+    files.forEach(function (file) {
+      var name = encoder.encode(file.name), data = encoder.encode(file.text), checksum = crc32(data);
+      var lh = new Uint8Array(30 + name.length), lv = new DataView(lh.buffer);
+      lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true); lv.setUint16(6, 0x800, true);
+      lv.setUint16(8, 0, true); lv.setUint16(10, 0, true); lv.setUint16(12, date, true);
+      lv.setUint32(14, checksum, true); lv.setUint32(18, data.length, true); lv.setUint32(22, data.length, true);
+      lv.setUint16(26, name.length, true); lv.setUint16(28, 0, true); lh.set(name, 30);
+      local.push(lh, data);
+
+      var ch = new Uint8Array(46 + name.length), cv = new DataView(ch.buffer);
+      cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true); cv.setUint16(6, 20, true);
+      cv.setUint16(8, 0x800, true); cv.setUint16(10, 0, true); cv.setUint16(12, 0, true); cv.setUint16(14, date, true);
+      cv.setUint32(16, checksum, true); cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true);
+      cv.setUint16(28, name.length, true); cv.setUint16(30, 0, true); cv.setUint16(32, 0, true);
+      cv.setUint16(34, 0, true); cv.setUint16(36, 0, true); cv.setUint32(38, 0, true); cv.setUint32(42, offset, true);
+      ch.set(name, 46); central.push(ch); offset += lh.length + data.length;
+    });
+    var centralBytes = join(central), end = new Uint8Array(22), ev = new DataView(end.buffer);
+    ev.setUint32(0, 0x06054b50, true); ev.setUint16(4, 0, true); ev.setUint16(6, 0, true);
+    ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true);
+    ev.setUint32(12, centralBytes.length, true); ev.setUint32(16, offset, true); ev.setUint16(20, 0, true);
+    return new Blob([join(local), centralBytes, end], { type: "application/zip" });
+  }
+
+  function refreshProject() {
+    if (!projectPreview) return;
+    var values = projectValues();
+    if (projectCommandPreview) projectCommandPreview.textContent = "/" + (values.command || "command") + " <name>";
+    if (!values.valid) {
+      projectPreview.textContent = "Use a lowercase plugin name (letters, digits and hyphens; start with a letter) and a command name (lowercase letters, digits and underscores; start with a letter).";
+      if (projectStatus) projectStatus.textContent = "Fix the names to preview and download your project.";
+      if (downloadProject) downloadProject.disabled = true;
+      return;
+    }
+    try {
+      projectPreview.textContent = projectSource(values);
+      if (projectStatus) projectStatus.textContent = "Ready · " + values.language.toUpperCase() + " · /" + values.command;
+      if (downloadProject) downloadProject.disabled = false;
+    } catch (error) {
+      projectPreview.textContent = error.message;
+      if (projectStatus) projectStatus.textContent = "Project preview could not be generated.";
+      if (downloadProject) downloadProject.disabled = true;
+    }
+  }
+
+  [projectLanguage, projectName, projectCommand].forEach(function (control) {
+    if (control) control.addEventListener("input", refreshProject);
+    if (control && control.tagName === "SELECT") control.addEventListener("change", refreshProject);
+  });
+  if (projectLanguage) projectLanguage.addEventListener("change", function () { applyLang(projectLanguage.value, true); });
+  if (downloadProject) downloadProject.addEventListener("click", function () {
+    var values = projectValues();
+    if (!values.valid) return;
+    try {
+      var cpp = values.language === "cpp", ext = cpp ? "cpp" : "c";
+      var readme = "# " + values.name + "\n\nA Pumpkin C/C++ command plugin for Pumpkin plugin API `pumpkin:plugin@0.2.1`.\n\n" +
+        "## Build\n\nInstall wasi-sdk 34 and the matching Pumpkin plugin API package. Set these paths if they differ from the defaults:\n\n" +
+        "```sh\nexport WASI_SDK_PATH=\"$HOME/opt/wasi-sdk-34.0-x86_64-linux\"\nexport PUMPKIN_API_DIR=\"$HOME/opt/pumpkin-api\"\nmake\n```\n\n" +
+        "The output is `build/" + values.name + ".wasm`. Copy it to the server's top-level `plugins/` directory. See the Pumpkin plugin guide for setup, reload and troubleshooting.\n\n" +
+        "## Try it\n\nRun `/" + values.command + " YourName` in game. The example permission defaults to Allow so the command can be tried immediately; change that policy before using a public server.\n";
+      var blob = zipProject([
+        { name: "main." + ext, text: projectSource(values) },
+        { name: "Makefile", text: projectMakefile(values) },
+        { name: "README.md", text: readme }
+      ]);
+      var url = URL.createObjectURL(blob), link = doc.createElement("a");
+      link.href = url; link.download = values.name + "-pumpkin-plugin.zip"; doc.body.appendChild(link); link.click(); link.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      if (projectStatus) projectStatus.textContent = "Downloaded " + link.download + ".";
+    } catch (error) {
+      if (projectStatus) projectStatus.textContent = "Could not create the ZIP: " + error.message;
+    }
+  });
+  refreshProject();
+
   /* ---------------- Theme ---------------- */
   var themeBtn = doc.getElementById("themeBtn");
   function syncThemeButton() {
@@ -77249,6 +77428,8 @@ metadata<span class="token punctuation">.</span>permissions_count <span class="t
     });
     if (persist) storage.set("ppd-lang", lang);
     root.dataset.lang = lang;
+    if (projectLanguage && projectLanguage.value !== lang) projectLanguage.value = lang;
+    refreshProject();
   }
 
   langButtons.forEach(function (btn) {
